@@ -1,6 +1,6 @@
 # M1 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 实现已确认M1的在线/离线盲快照、确定性排名、CLI报告与固定六例计分，并保留真实验收证据。
 
@@ -47,63 +47,63 @@
 **Files:** pyproject.toml, uv.lock, backend/src/gala/{__init__,models,time_policy,identity,normalize,privacy}.py, configs/m1.*.json, tests/m1/test_contracts.py。
 **Consumes:** 已确认方案；**Produces:** 上述window/record/data契约、精确转换/规范化API。
 
-- [ ] 写时间9位ns往返、窗口端点、非法输入、未知身份、future/控制记录过滤、新鲜源时间/覆盖测试并观察RED。
-- [ ] 最小实现models、ns/窗口、显式映射、允许字段盲化与规范化；不创建未来模块。
-- [ ] `uv run pytest tests/m1/test_contracts.py -q`通过；Ruff；提交限定文件。
+- [x] 写时间9位ns往返、窗口端点、非法输入、未知身份、future/控制记录过滤、新鲜源时间/覆盖测试并观察RED。
+- [x] 最小实现models、ns/窗口、显式映射、允许字段盲化与规范化；不创建未来模块。
+- [x] `uv run pytest tests/m1/test_contracts.py -q`通过；Ruff；提交限定文件。
 
 ### Task 2: 不可变快照与证据
 
 **Files:** backend/src/gala/snapshot.py, tests/m1/test_snapshot.py。
 **Consumes:** data契约；**Produces:** publish/load、canonical_bytes、证据引用闭包。
 
-- [ ] 写拒覆盖/hash篡改/路径越界/锁/配额/未来污染/稳定证据测试并观察RED。
-- [ ] 实现pending目录、fsync/hash/manifest/原子rename，source盲数据及标准化JSONL，容量5GiB；不删旧文件。
-- [ ] `uv run pytest tests/m1/test_snapshot.py -q`通过，检查损坏不触发网络。
+- [x] 写拒覆盖/hash篡改/路径越界/锁/配额/未来污染/稳定证据测试并观察RED。
+- [x] 实现pending目录、fsync/hash/manifest/原子rename，source盲数据及标准化JSONL，容量5GiB；不删旧文件。
+- [x] `uv run pytest tests/m1/test_snapshot.py -q`通过，检查损坏不触发网络。
 
 ### Task 3: 固定离线准备与隔离评分
 
 **Files:** adapters/rcaeval.py, evaluation/{__init__,prepare,score}.py, benchmarks/m1-catalog.json, tests/m1/test_blind_pipeline.py。
 **Consumes:** window、data、snapshot API；**Produces:** 六例下载校验/私有labels与盲snapshot、固定分母计分。
 
-- [ ] 写µs/ns/status/kind未知、案例名不进入盲包、改变答案不改诊断输入、六例失败计零测试，先观察RED。
-- [ ] 获取固定六例（仅.external），分批读取遥测；时间/列/单位显式校验，不猜格式；原路径只在准备/评分。
-- [ ] 实现prepare/score；每例保留失败原因，至少一真实样本后续走到score；`uv run pytest tests/m1/test_blind_pipeline.py -q`。
+- [x] 写µs/ns/status/kind未知、案例名不进入盲包、改变答案不改诊断输入、六例失败计零测试，先观察RED。
+- [x] 获取固定六例（仅.external），分批读取遥测；时间/列/单位显式校验，不猜格式；原路径只在准备/评分。
+- [x] 实现prepare/score；每例保留失败原因，至少一真实样本后续走到score；`uv run pytest tests/m1/test_blind_pipeline.py -q`。
 
 ### Task 4: 在线有界适配
 
 **Files:** adapters/{__init__,http,prometheus,opensearch,jaeger}.py, collect.py, tests/m1/test_adapters.py。
 **Consumes:** record/window契约；**Produces:** 各模态数据/质量、collect_snapshot。
 
-- [ ] 写重试/限字节/回环验证、Prom源向量/RED标签、OpenSearch分页未知/观察时间、Jaeger时间片和完整性测试，先RED。
-- [ ] 实现三后端只读适配、并发2及40/60配额；精确时间/源定位；不改M0配置。
-- [ ] `uv run pytest tests/m1/test_adapters.py -q`通过；真实能力另记，不把mock当实测。
+- [x] 写重试/限字节/回环验证、Prom源向量/RED标签、OpenSearch分页未知/观察时间、Jaeger时间片和完整性测试，先RED。
+- [x] 实现三后端只读适配、并发2及40/60配额；精确时间/源定位；不改M0配置。
+- [x] `uv run pytest tests/m1/test_adapters.py -q`通过；真实能力另记，不把mock当实测。
 
 ### Task 5: 拓扑与确定性排名
 
 **Files:** topology.py, ranking.py, baro_reference.py, THIRD_PARTY_NOTICES.md, tests/m1/test_topology_ranking.py。
 **Consumes:** 统一data；**Produces:** build_graph/rank_metrics/rank_traces/fuse。
 
-- [ ] 写可手算CPU稳健偏移/常量阈值/缺桶、RPC双端/环/未知leaf、STRIX三维/PageRank失败、RRF同分/先过滤后Top6测试并观察RED。
-- [ ] 按方案阈值/完整性准入实现；原始BARO分列；未知kind不准入；排名不当概率。
-- [ ] `uv run pytest tests/m1/test_topology_ranking.py -q`通过；保留来源许可；不得依据真实答案调参。
+- [x] 写可手算CPU稳健偏移/常量阈值/缺桶、RPC双端/环/未知leaf、STRIX三维/PageRank失败、RRF同分/先过滤后Top6测试并观察RED。
+- [x] 按方案阈值/完整性准入实现；原始BARO分列；未知kind不准入；排名不当概率。
+- [x] `uv run pytest tests/m1/test_topology_ranking.py -q`通过；保留来源许可；不得依据真实答案调参。
 
 ### Task 6: CLI与报告完整闭环
 
 **Files:** cli.py, report.py, README.md, docs/runbooks/m1-cli.md, tests/m1/test_blind_pipeline.py。
 **Consumes:** T1–T5；**Produces:** 五命令、JSON/Markdown及运行元数据。
 
-- [ ] 写合成盲snapshot verify→diagnose→score、已有输出拒覆盖、三次业务报告一致/全部引用合法、无异常空榜测试并观察RED。
-- [ ] 实现argparse入口、惰性导入评分模块、退出码0/1/2/3/130、60s诊断deadline。
-- [ ] `uv run pytest tests/m1 -q`及`python -m unittest discover -s tests -v`、`uv run ruff check backend tests/m1`通过。
+- [x] 写合成盲snapshot verify→diagnose→score、已有输出拒覆盖、三次业务报告一致/全部引用合法、无异常空榜测试并观察RED。
+- [x] 实现argparse入口、惰性导入评分模块、退出码0/1/2/3/130、60s诊断deadline。
+- [x] `uv run pytest tests/m1 -q`及`python -m unittest discover -s tests -v`、`uv run ruff check backend tests/m1`通过。
 
 ### Task 7: 真实验收与交付
 
 **Files:** docs/delivery/m1-validation.md及设计入口状态；真实材料仅artifacts/m1。
 **Consumes:** 已实现CLI和M0 runbook；**Produces:** 真值隔离的在线故障/健康、六例总览、独立审查。
 
-- [ ] 启动现有Docker实验栈，核旧数据保护，暖机≥10min；按M0入口人工Ad/Payment开关，新采两故障及健康，恢复另存取证。
-- [ ] 每成功快照连续3次重放；至少1真实非空指标/融合榜；六例全部尝试且至少1真正走诊断到评分；不可用项诚实记失败。
-- [ ] 独立代码/契约审查，修正实质问题；全量必要验证及敏感文件清单检查，提交阶段成果等待用户审查。
+- [x] 启动现有Docker实验栈，核旧数据保护，暖机≥10min；按M0入口人工Ad/Payment开关，新采两故障及健康，恢复另存取证。
+- [x] 每成功快照连续3次重放；至少1真实非空指标/融合榜；六例全部尝试且至少1真正走诊断到评分；不可用项诚实记失败。
+- [x] 独立代码/契约审查，修正实质问题；全量必要验证及敏感文件清单检查，提交阶段成果等待用户审查。
 
 ## Execution record
 

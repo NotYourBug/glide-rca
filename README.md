@@ -2,10 +2,12 @@
 
 基于 GALA+ 思路的微服务智能排障项目。全局路线为 OpenTelemetry Demo 实验环境 + RCAEval 回放，后端使用 Python，模型服务商暂定 DeepSeek。
 
-**M0：实验环境与接口验证已于 2026-11-17 获用户审查通过。当前进入 M1 设计阶段，方案等待确认，尚未开始开发。** 已有代码仍为本地观测接口探针，不提供根因诊断业务。
+**M0 已获用户审查通过；M1 实现和限定验收完成，等待用户交付审查。** M1提供在线/离线盲快照、确定性根因排序及命令行报告；实际结果与限制见[M1交付记录](docs/delivery/m1-validation.md)。
 
 - [设计目录](docs/design/README.md)
-- [待确认的 M1 设计：可信数据与确定性诊断基线](docs/design/stages/m1-design.md)
+- [已确认的 M1 设计：可信数据与确定性诊断基线](docs/design/stages/m1-design.md)
+- [M1 安装与CLI操作](docs/runbooks/m1-cli.md)
+- [M1 验证与已知限制](docs/delivery/m1-validation.md)
 - [已确认的 M0 设计](docs/design/stages/m0-design.md)
 - [M0 操作说明](docs/runbooks/m0-local-lab.md)
 - [M0 实测与交付状态](docs/delivery/m0-validation.md)
@@ -19,3 +21,13 @@ python -m unittest discover -s tests -v
 ```
 
 仓库不包含第三方 Demo 源码、镜像、原始遥测、私有配置和数据集；如何获取固定版本见操作说明。
+
+M1 使用Python3.11与项目虚拟环境：
+
+```powershell
+uv sync --frozen
+uv run glide --help
+uv run pytest tests/m1 -q
+```
+
+`glide`提供`collect / prepare-rcaeval / verify / diagnose / score`。诊断只读取已验证快照，重复运行不依赖后端。当前结果是带异常门槛的研究基线；API、告警与DeepSeek智能调查尚未实现，不应将候选排序解释为已证实根因。
