@@ -1,0 +1,164 @@
+{
+  "version": "glide.m1.rcaeval-mapping.v1",
+  "environment_id": "re2-ob",
+  "default_namespace": "default",
+  "entries": [
+    {
+      "source_name": "adservice",
+      "service_name": "adservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "cartservice",
+      "service_name": "cartservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "checkoutservice",
+      "service_name": "checkoutservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "currencyservice",
+      "service_name": "currencyservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "emailservice",
+      "service_name": "emailservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "frontend",
+      "service_name": "frontend",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "paymentservice",
+      "service_name": "paymentservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "productcatalogservice",
+      "service_name": "productcatalogservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "recommendationservice",
+      "service_name": "recommendationservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "redis",
+      "service_name": "redis",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "shippingservice",
+      "service_name": "shippingservice",
+      "source_kind": "container",
+      "basis": "re2-ob-observed-container-name"
+    },
+    {
+      "source_name": "adservice",
+      "service_name": "adservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "cartservice",
+      "service_name": "cartservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "checkoutservice",
+      "service_name": "checkoutservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "currencyservice",
+      "service_name": "currencyservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "emailservice",
+      "service_name": "emailservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "frontend",
+      "service_name": "frontend",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "paymentservice",
+      "service_name": "paymentservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "productcatalogservice",
+      "service_name": "productcatalogservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "recommendationservice",
+      "service_name": "recommendationservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "redis",
+      "service_name": "redis",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "shippingservice",
+      "service_name": "shippingservice",
+      "source_kind": "service",
+      "basis": "re2-ob-observed-metric-prefix"
+    },
+    {
+      "source_name": "frontendservice",
+      "service_name": "frontend",
+      "source_kind": "service",
+      "basis": "re2-ob-fixed-frontend-alias"
+    }
+  ],
+  "telemetry": {
+    "dataset_revision": "afeacb11bcc94dadfd1c8f483ee4377b2b8b614e",
+    "metric_timestamp_unit": "s",
+    "log_timestamp_unit": "s",
+    "log_source_resolution_ns": "1000000000",
+    "trace_timestamp_unit": "us",
+    "trace_duration_unit": "us",
+    "trace_start_time_check_unit": "ms",
+    "metric_columns": {
+      "cpu": "cpu",
+      "mem": "memory",
+      "error": "error_ratio",
+      "latency-50": "latency",
+      "latency-90": "latency",
+      "workload": "throughput",
+      "diskio": "unknown",
+      "socket": "unknown"
+    }
+  }
+}

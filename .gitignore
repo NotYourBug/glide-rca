@@ -9,3 +9,6 @@ __pycache__/
 *.pdf
 *.tmp
 .DS_Store
+.pytest_cache/
+.ruff_cache/
+.superpowers/

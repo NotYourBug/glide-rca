@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "glide-rca"
+version = "0.1.0"
+description = "Immutable microservice telemetry snapshots and deterministic RCA baselines"
+requires-python = ">=3.11,<3.12"
+dependencies = ["pydantic>=2,<3", "httpx>=0.28,<1", "numpy>=2,<3", "pandas>=2,<3", "scikit-learn>=1.6,<2", "networkx>=3,<4", "scipy>=1.15,<2", "pyarrow>=19,<24"]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[project.scripts]
+glide = "gala.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/src/gala"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["backend/src", "."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

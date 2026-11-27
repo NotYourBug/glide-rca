@@ -1,6 +1,8 @@
 # M1 本阶段设计方案文档：可信数据与确定性诊断基线
 
-日期：2026-11-17。版本：0.1。状态：**设计待用户确认；尚未开始 M1 开发**。
+日期：2026-11-17。版本：0.1。状态更新2026-11-27：**用户明确确认，M1实施中；尚未交付审查**。
+
+确认记录：2026-11-27用户明确“方案确认无误，开始推进吧”。以下设计内容与验收标准冻结；历史设计编写/复核记录保留其当时语境。实施计划见[2026-11-27 M1计划](../../superpowers/plans/2026-11-27-m1-implementation.md)。
 
 阶段入口：[设计目录](../README.md)。全局依据：[框架与模块](../01-architecture-and-modules.md)、[推进顺序](../development-sequence.md)、[前期完整草案](../../superpowers/specs/2026-11-09-gala-system-design.md)。本方案中的具体实现选择均为本次提案，随整份方案确认后冻结，不冒称此前已经批准或验证。
 
@@ -210,7 +212,7 @@ HF 不可用时允许人工选择官方 [Zenodo RE2-OB.zip](https://zenodo.org/r
 | 模态 | 固定版公开字段依据 | 导入规则 |
 | --- | --- | --- |
 | 指标 | time：Unix 秒；服务_指标列 | 显式列映射 semantic_type；源单位尚未知可记 `unknown`，仅同一序列的稳健相对变化可用，禁止套在线绝对阈值；未确认升高含义的列只展示 |
-| 日志 | timestamp：ns；container_name、message，附加字段可能不同 | 必需列校验，正文及可选字段保留；不凭 error 文本推测真值 |
+| 日志 | 固定HF revision六案例实际timestamp：Unix整数秒；container_name、message | 按[已确认限定修订](m1-amendment-log-time.md)整数转ns并保留1秒分辨率；不按位数猜单位；必需列校验，不凭error文本推测真值 |
 | trace | traceID/spanID/parentSpanID、serviceName、operationName、startTime/duration：µs；startTimeMillis：ms | 以整数转 ns，交叉核对两个起点；time 的 HH:MM 仅展示；statusCode 按源 gRPC 体系保存，null≠成功 |
 | 缺失能力 | 公开 trace schema 无 span.kind，未证明实例/Pod 身份 | kind=UNKNOWN；服务级粒度；延迟/错误 SERVER 统计 unavailable，不按 operationName 猜造 |
 

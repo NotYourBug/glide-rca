@@ -1,0 +1,152 @@
+{
+  "schema_version": "glide.m1-catalog.v1",
+  "dataset": "phamquiluan/RCAEval",
+  "revision": "afeacb11bcc94dadfd1c8f483ee4377b2b8b614e",
+  "mapping": "../configs/m1.rcaeval-mapping.json",
+  "cases": [
+    {
+      "source_case": "re2ob_checkoutservice_cpu_1",
+      "root_service": "checkoutservice",
+      "fault_type": "cpu",
+      "repeat": 1,
+      "files": {
+        "inject_time.txt": {
+          "bytes": 10,
+          "git_blob_sha1": "4b8179e0c4864905c38ab7c53d702b44d0f8e714"
+        },
+        "logs.parquet": {
+          "bytes": 336876,
+          "sha256": "e1a25e50c8b0beae4b2886df54d86d2f28877d0b611fed98411e9c0b0c77dad3"
+        },
+        "metrics.parquet": {
+          "bytes": 157212,
+          "sha256": "f46b3d354b234e37c424f54a005329b61aac83d15dcdd46b5642e55f390ab25a"
+        },
+        "traces.parquet": {
+          "bytes": 10146857,
+          "sha256": "56ca8f6dbeb76fab2d33faeca54bce8f40e9c5491ebd76404ebb2dfd83409367"
+        }
+      }
+    },
+    {
+      "source_case": "re2ob_currencyservice_mem_1",
+      "root_service": "currencyservice",
+      "fault_type": "mem",
+      "repeat": 1,
+      "files": {
+        "inject_time.txt": {
+          "bytes": 10,
+          "git_blob_sha1": "5d6792532754506960025e7f1c61b49ac77b005e"
+        },
+        "logs.parquet": {
+          "bytes": 317390,
+          "sha256": "146a10318522c38abb82ced4722e5f7bd68bbfc7930ae70a615e4d5cf725ff6d"
+        },
+        "metrics.parquet": {
+          "bytes": 158714,
+          "sha256": "689b626fe46e2ee6bb430853dedcc410c839ae2a93833349be9ad96803fee6e0"
+        },
+        "traces.parquet": {
+          "bytes": 9787628,
+          "sha256": "fbe435f1ac87ad1822a90e1635a0bfad6f7e5a3ea30715cf61f6cd53ad397b7d"
+        }
+      }
+    },
+    {
+      "source_case": "re2ob_emailservice_disk_1",
+      "root_service": "emailservice",
+      "fault_type": "disk",
+      "repeat": 1,
+      "files": {
+        "inject_time.txt": {
+          "bytes": 10,
+          "git_blob_sha1": "70c5d61c2796bc54bb52e915a5aa928376a37ea1"
+        },
+        "logs.parquet": {
+          "bytes": 328129,
+          "sha256": "547891e6dbc4413b0bd9e26aa22abf972b6c8e7aca9d9076d0374218078e287b"
+        },
+        "metrics.parquet": {
+          "bytes": 160184,
+          "sha256": "3510933da38ebb9940fa59bd53cbfad4f9f966b3b1402a9879f2d5a8a39d7f94"
+        },
+        "traces.parquet": {
+          "bytes": 10017655,
+          "sha256": "b25ca9bf883885a83d36c548fb5d528d6e608b56ce0080e84ad083cd66fddff8"
+        }
+      }
+    },
+    {
+      "source_case": "re2ob_productcatalogservice_delay_1",
+      "root_service": "productcatalogservice",
+      "fault_type": "delay",
+      "repeat": 1,
+      "files": {
+        "inject_time.txt": {
+          "bytes": 10,
+          "git_blob_sha1": "321408cd8dd039b56696896886b933b679df3b75"
+        },
+        "logs.parquet": {
+          "bytes": 312686,
+          "sha256": "51243d1ea9378b7ec45c87c450d19f104a8c143f87cbafbe5c768df03bbff565"
+        },
+        "metrics.parquet": {
+          "bytes": 153586,
+          "sha256": "58640c77551e8eddb189f555457d597fefebd65ac28043d1f633891cd9f0178d"
+        },
+        "traces.parquet": {
+          "bytes": 9445147,
+          "sha256": "5669ed603a30e6727cc2279b774844c545fd6410a9dc9ac5f869f9ae67f15036"
+        }
+      }
+    },
+    {
+      "source_case": "re2ob_recommendationservice_loss_1",
+      "root_service": "recommendationservice",
+      "fault_type": "loss",
+      "repeat": 1,
+      "files": {
+        "inject_time.txt": {
+          "bytes": 10,
+          "git_blob_sha1": "205106502a563ded45e07554110bc48a029204e4"
+        },
+        "logs.parquet": {
+          "bytes": 248628,
+          "sha256": "6ddaa56603a6a2a5c5afc7ba43c5d99ad1197a3abf28d3fe5fcafc4b56534220"
+        },
+        "metrics.parquet": {
+          "bytes": 172668,
+          "sha256": "92c9622bb656a4ab9879d9ae3bcad6ef0c4764ce3eb8ae2ada9da740236fa0f0"
+        },
+        "traces.parquet": {
+          "bytes": 8063232,
+          "sha256": "28363eb92bc7407f763bcd7d25c61f6d0208497358a9ee93da7bd88393a23188"
+        }
+      }
+    },
+    {
+      "source_case": "re2ob_checkoutservice_socket_1",
+      "root_service": "checkoutservice",
+      "fault_type": "socket",
+      "repeat": 1,
+      "files": {
+        "inject_time.txt": {
+          "bytes": 10,
+          "git_blob_sha1": "4bba7641e975cd85108480a57d4138e2555a84c7"
+        },
+        "logs.parquet": {
+          "bytes": 335235,
+          "sha256": "62dc94f259a7c644a35f2accff1f30bf070532cdd286a2e2b11429f99a6a046c"
+        },
+        "metrics.parquet": {
+          "bytes": 174494,
+          "sha256": "51fafedd0f3f0d8a0075adf3c23f9414708f4f1d2da85cf384b8165b31b26f09"
+        },
+        "traces.parquet": {
+          "bytes": 10179545,
+          "sha256": "ca7f15c502c6e7453169cfa3d76f0476083148f905ddf2712da802b086b8e30c"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,268 @@
+{
+  "version": "glide.m1.demo-mapping.v2",
+  "environment_id": "glide-demo",
+  "default_namespace": "default",
+  "entries": [
+    {
+      "source_name": "ad",
+      "service_name": "ad",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "cart",
+      "service_name": "cart",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "checkout",
+      "service_name": "checkout",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "currency",
+      "service_name": "currency",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "email",
+      "service_name": "email",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "frontend",
+      "service_name": "frontend",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "frontend-proxy",
+      "service_name": "frontend-proxy",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "load-generator",
+      "service_name": "load-generator",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "payment",
+      "service_name": "payment",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "product-catalog",
+      "service_name": "product-catalog",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "quote",
+      "service_name": "quote",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "recommendation",
+      "service_name": "recommendation",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "shipping",
+      "service_name": "shipping",
+      "source_kind": "service",
+      "basis": "demo-3.1.0-m0-observations"
+    },
+    {
+      "source_name": "ad",
+      "service_name": "ad",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "cart",
+      "service_name": "cart",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "checkout",
+      "service_name": "checkout",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "currency",
+      "service_name": "currency",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "email",
+      "service_name": "email",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "frontend",
+      "service_name": "frontend",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "frontend-proxy",
+      "service_name": "frontend-proxy",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "load-generator",
+      "service_name": "load-generator",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "payment",
+      "service_name": "payment",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "product-catalog",
+      "service_name": "product-catalog",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "quote",
+      "service_name": "quote",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "recommendation",
+      "service_name": "recommendation",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "shipping",
+      "service_name": "shipping",
+      "source_kind": "container",
+      "basis": "demo-3.1.0-compose"
+    },
+    {
+      "source_name": "ad",
+      "service_name": "ad",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "cart",
+      "service_name": "cart",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "checkout",
+      "service_name": "checkout",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "currency",
+      "service_name": "currency",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "email",
+      "service_name": "email",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "frontend",
+      "service_name": "frontend",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "frontend-proxy",
+      "service_name": "frontend-proxy",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "load-generator",
+      "service_name": "load-generator",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "payment",
+      "service_name": "payment",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "product-catalog",
+      "service_name": "product-catalog",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "quote",
+      "service_name": "quote",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "recommendation",
+      "service_name": "recommendation",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    },
+    {
+      "source_name": "shipping",
+      "service_name": "shipping",
+      "source_kind": "service",
+      "basis": "fixed-demo-3.1.0-verified-namespace-alias",
+      "source_namespace": "opentelemetry-demo",
+      "service_namespace": "default"
+    }
+  ],
+  "telemetry": {}
+}
