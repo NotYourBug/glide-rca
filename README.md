@@ -2,10 +2,11 @@
 
 基于 GALA+ 思路的微服务智能排障项目。全局路线为 OpenTelemetry Demo 实验环境 + RCAEval 回放，后端使用 Python，模型服务商暂定 DeepSeek。
 
-**M0、M1 已获用户交付审查通过；M1 审查通过日期为2026-11-28。M2已进入设计，方案待确认，尚未开发。** M1提供在线/离线盲快照、确定性根因排序及命令行报告；实际结果与限制见[M1交付记录](docs/delivery/m1-validation.md)。
+**M0、M1 已获用户交付审查通过。M2 已实施和验证，等待用户交付审查。** 工作台可接收事故和真实告警，持久执行诊断并查看证据。实测见 [M2 交付记录](docs/delivery/m2-validation.md)。
 
 - [设计目录](docs/design/README.md)
-- [待确认的 M2 设计：可靠任务与操作入口](docs/design/stages/m2-design.md)
+- [已确认的 M2 设计](docs/design/stages/m2-design.md)
+- [M2 本机工作台启动和恢复](docs/runbooks/m2-workbench.md)
 - [已确认的 M1 设计：可信数据与确定性诊断基线](docs/design/stages/m1-design.md)
 - [M1 安装与CLI操作](docs/runbooks/m1-cli.md)
 - [M1 验证与已知限制](docs/delivery/m1-validation.md)
@@ -31,4 +32,4 @@ uv run glide --help
 uv run pytest tests/m1 -q
 ```
 
-`glide`提供`collect / prepare-rcaeval / verify / diagnose / score`。诊断只读取已验证快照，重复运行不依赖后端。当前结果是带异常门槛的研究基线；API、告警与DeepSeek智能调查尚未实现，不应将候选排序解释为已证实根因。
+M1 的 `collect / prepare-rcaeval / verify / diagnose / score` 继续可用。M2 新增 `init / serve / worker / alert-poller / register-snapshot`。工作台展示带异常门槛的研究基线及证据，每次结果的质量与实测定位限制见对应阶段交付记录。

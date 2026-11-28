@@ -1,0 +1,36 @@
+{
+  "observations": [
+    {"requests": "20", "errors": "1", "status": "normal"},
+    {"requests": "20", "errors": "1.01", "status": "hit"},
+    {"requests": "19.99", "errors": "4", "status": "insufficient_traffic"},
+    {"requests": "20", "errors": null, "status": "unavailable"}
+  ],
+  "webhook": {
+    "version": "4",
+    "receiver": "local",
+    "status": "resolved",
+    "groupKey": "{}:{}",
+    "truncatedAlerts": 0,
+    "groupLabels": {},
+    "commonLabels": {},
+    "commonAnnotations": {},
+    "externalURL": "https://example.invalid/ignored",
+    "alerts": [
+      {
+        "status": "firing",
+        "labels": {
+          "environment_id": "glide-demo",
+          "alertname": "payment-server-error-rate",
+          "service_name": "payment",
+          "service_namespace": "default",
+          "untrusted": "ignored"
+        },
+        "annotations": {"message": "ignored"},
+        "startsAt": "2026-11-28T00:00:00+08:00",
+        "endsAt": "0001-01-01T00:00:00Z",
+        "generatorURL": "https://example.invalid/ignored",
+        "fingerprint": "1234567890abcdef"
+      }
+    ]
+  }
+}

@@ -27,8 +27,16 @@ def main(argv=None):
     p = sub.add_parser("score")
     for option in ("reports", "labels", "output"):
         p.add_argument("--" + option, required=True, type=Path)
+    local_commands = ("init", "serve", "worker", "alert-poller", "register-snapshot")
+    for name in local_commands:
+        p = sub.add_parser(name)
+        p.add_argument("--config", required=True, type=Path)
+        if name == "register-snapshot":
+            p.add_argument("--snapshot", required=True, type=Path)
     try:
         args = parser.parse_args(argv)
+        if args.command in local_commands:
+            return _local(args)
         if args.command == "verify":
             from .snapshot import load_snapshot
             data = load_snapshot(args.snapshot)
@@ -76,6 +84,48 @@ def main(argv=None):
     except (OSError, TimeoutError, RuntimeError) as exc:
         print(json.dumps({"error": str(exc), "kind": "execution"}))
         return 3
+
+
+def _local(args):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from .app_config import load
+    from .storage.db import Database, configure_log
+
+    try:
+        config = load(args.config)
+        db = Database(config)
+        if args.command == "init":
+            db.initialize()
+            print(json.dumps({"initialized": True, "environment_id": config.environment_id}))
+        else:
+            db.record_config()
+            configure_log(config, args.command)
+            if args.command == "serve":
+                import uvicorn
+                from .api.app import create_app
+
+                uvicorn.run(create_app(config, db), host="127.0.0.1", port=config.port,
+                            proxy_headers=False, access_log=False, log_level="warning")
+            elif args.command == "worker":
+                from .jobs.worker import run
+
+                run(config, db)
+            elif args.command == "alert-poller":
+                from .alerts.poller import run
+
+                run(config, db)
+            else:
+                from .artifacts import register
+
+                print(json.dumps(register(config, db, args.snapshot)))
+    except (ValueError, OSError, RuntimeError, SQLAlchemyError) as exc:
+        allowed = {"database_not_initialized", "incompatible_database_schema", "storage_limit",
+                   "snapshot_id_conflict", "execution_slot_busy", "config_unavailable"}
+        print(json.dumps({"error": str(exc) if str(exc) in allowed else "local_operation_failed",
+                          "kind": type(exc).__name__}))
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

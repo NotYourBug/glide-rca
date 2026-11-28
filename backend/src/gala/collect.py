@@ -102,7 +102,8 @@ async def _capture(config: dict, incident: dict, window: dict, deadline: float) 
     }
 
 
-def collect_snapshot(config: dict, incident: dict, data_root: Path) -> Path:
+def collect_snapshot(config: dict, incident: dict, data_root: Path, *, quota_bytes=5 * 1024**3,
+                     disk_reserve_bytes=0) -> Path:
     config = _validate_config(config)
     request = IncidentInput.model_validate(incident).model_dump()
     if request["protocol"] != "online" or request["environment_id"] != config["environment_id"]:
@@ -115,4 +116,5 @@ def collect_snapshot(config: dict, incident: dict, data_root: Path) -> Path:
     data = normalize_data(data)
     if time.monotonic() >= deadline:
         raise TimeoutError("Collection reached its deadline before snapshot publication")
-    return publish_snapshot(data, Path(data_root), deadline=deadline)
+    return publish_snapshot(data, Path(data_root), quota_bytes=quota_bytes, deadline=deadline,
+                            disk_reserve_bytes=disk_reserve_bytes)

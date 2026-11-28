@@ -1,0 +1,24 @@
+{
+  "version": "glide.alerts.v1",
+  "namespace": "glide.alert.span.metrics",
+  "source_namespace": "opentelemetry-demo",
+  "kind": "SPAN_KIND_SERVER",
+  "status_label": "status_code",
+  "statuses": ["STATUS_CODE_UNSET", "STATUS_CODE_OK", "STATUS_CODE_ERROR"],
+  "error_status": "STATUS_CODE_ERROR",
+  "duration_unit": "ms",
+  "bucket_boundaries_ms": [2, 4, 6, 8, 10, 50, 100, 200, 400, 800, 1000, 1400, 2000, 5000, 10000, 15000],
+  "flush_seconds": 10,
+  "tick_seconds": 30,
+  "query_lag_seconds": 15,
+  "lookback_seconds": 60,
+  "min_requests": 20,
+  "error_threshold": 0.05,
+  "latency_threshold_ms": 1000,
+  "rules": [
+    {"id": "frontend-server-error-rate", "service": "frontend", "metric": "error"},
+    {"id": "checkout-server-error-rate", "service": "checkout", "metric": "error"},
+    {"id": "payment-server-error-rate", "service": "payment", "metric": "error"},
+    {"id": "frontend-server-p95-latency", "service": "frontend", "metric": "latency"}
+  ]
+}

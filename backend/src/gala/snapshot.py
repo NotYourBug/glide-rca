@@ -123,7 +123,7 @@ def _attach_evidence(data):
     return sources
 
 
-def publish_snapshot(data, root, *, quota_bytes=5 * 1024**3, deadline=None):
+def publish_snapshot(data, root, *, quota_bytes=5 * 1024**3, deadline=None, disk_reserve_bytes=0):
     from gala.normalize import normalize_data
 
     def check_deadline():
@@ -172,7 +172,7 @@ def publish_snapshot(data, root, *, quota_bytes=5 * 1024**3, deadline=None):
         current = sum(_safe_path(p).stat().st_size for p in root.rglob("*") if p.is_file())
         if current + estimated > quota_bytes:
             raise ValueError("snapshot quota exceeded")
-        if shutil.disk_usage(root).free < estimated:
+        if shutil.disk_usage(root).free < estimated + disk_reserve_bytes:
             raise ValueError("insufficient free space")
         pending.mkdir()
         for name, raw in sorted(encoded.items()):
@@ -181,6 +181,8 @@ def publish_snapshot(data, root, *, quota_bytes=5 * 1024**3, deadline=None):
         _write(pending / "manifest.json", manifest_bytes)
         load_snapshot(pending)
         check_deadline()
+        if disk_reserve_bytes and shutil.disk_usage(root).free < disk_reserve_bytes:
+            raise ValueError("insufficient free space")
         os.rename(pending, target)
         return target
     finally:

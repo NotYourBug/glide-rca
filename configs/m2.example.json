@@ -1,0 +1,8 @@
+{
+  "root": "../artifacts/m2",
+  "m1_config": "m1.example.json",
+  "alert_rules": "m2.alert-rules.json",
+  "port": 18080,
+  "development": false,
+  "webhook_token_env": "GLIDE_ALERTMANAGER_TOKEN"
+}

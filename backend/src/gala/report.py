@@ -3,6 +3,7 @@
 import importlib.metadata
 import json
 import os
+import shutil
 import time
 import uuid
 import sys
@@ -38,7 +39,7 @@ def _process_peak():
     return peak if sys.platform == "darwin" else peak * 1024
 
 
-def diagnose_snapshot(snapshot_path, output_path):
+def diagnose_snapshot(snapshot_path, output_path, *, output_quota_bytes=None):
     started = time.monotonic()
     deadline = started + 60
     output = _safe_path(output_path)
@@ -88,16 +89,42 @@ def diagnose_snapshot(snapshot_path, output_path):
     text.extend(["## Data quality", "", "```json", json.dumps(data["quality"], ensure_ascii=False, indent=2), "```", ""])
     if time.monotonic() >= deadline:
         raise TimeoutError("diagnosis deadline exceeded")
+
+    def run_metadata():
+        peak = _process_peak()
+        return canonical_bytes({"run_id": uuid.uuid4().hex,
+               "elapsed_seconds": time.monotonic() - started, "peak_process_bytes": peak,
+               "memory_scope": "process peak working set; cumulative for process; excludes Docker"})
+
+    def business_files():
+        yield "graph.json", canonical_bytes(graph)
+        yield "report.json", canonical_bytes(report)
+        yield "report.md", "\n".join(text).encode("utf-8")
+
+    def check_space(path, size, *, upcoming=0):
+        if size > output_quota_bytes:
+            raise ValueError("report quota exceeded")
+        if shutil.disk_usage(path).free < upcoming + 256 * 1024**2:
+            raise ValueError("insufficient free space")
+
+    if output_quota_bytes is not None:
+        files = dict(business_files())
+        files["run.json"] = run_metadata()
+        size = sum(map(len, files.values()))
+        existing = next(parent for parent in output.parents if parent.is_dir())
+        check_space(existing, size, upcoming=size)
     output.parent.mkdir(parents=True, exist_ok=True)
     pending = output.with_name(".pending-" + uuid.uuid4().hex)
     pending.mkdir()
-    _write(pending / "graph.json", canonical_bytes(graph))
-    _write(pending / "report.json", canonical_bytes(report))
-    _write(pending / "report.md", "\n".join(text).encode("utf-8"))
-    peak = _process_peak()
-    _write(pending / "run.json", canonical_bytes({"run_id": uuid.uuid4().hex,
-           "elapsed_seconds": time.monotonic() - started, "peak_process_bytes": peak,
-           "memory_scope": "process peak working set; cumulative for process; excludes Docker"}))
+    if output_quota_bytes is None:
+        for name, raw in business_files():
+            _write(pending / name, raw)
+        _write(pending / "run.json", run_metadata())
+    else:
+        for name, raw in files.items():
+            _write(pending / name, raw)
+        size = sum((pending / name).stat().st_size for name in files)
+        check_space(pending, size)
     if time.monotonic() >= deadline:
         raise TimeoutError("diagnosis publication deadline exceeded")
     os.rename(pending, output)

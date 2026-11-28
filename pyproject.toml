@@ -7,7 +7,7 @@ name = "glide-rca"
 version = "0.1.0"
 description = "Immutable microservice telemetry snapshots and deterministic RCA baselines"
 requires-python = ">=3.11,<3.12"
-dependencies = ["pydantic>=2,<3", "httpx>=0.28,<1", "numpy>=2,<3", "pandas>=2,<3", "scikit-learn>=1.6,<2", "networkx>=3,<4", "scipy>=1.15,<2", "pyarrow>=19,<24"]
+dependencies = ["pydantic>=2,<3", "httpx>=0.28,<1", "numpy>=2,<3", "pandas>=2,<3", "scikit-learn>=1.6,<2", "networkx>=3,<4", "scipy>=1.15,<2", "pyarrow>=19,<24", "fastapi>=0.115,<1", "uvicorn>=0.34,<1", "sqlalchemy>=2.0,<2.1", "alembic>=1.15,<2"]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.11,<1"]

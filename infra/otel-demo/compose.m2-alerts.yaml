@@ -1,0 +1,12 @@
+services:
+  otel-collector:
+    volumes:
+      - ../../infra/otel-demo/otelcol.m2-alerts.yaml:/etc/otelcol-glide-alerts.yml:ro
+    command:
+      - --config=/etc/otelcol-config.yml
+      - --config=/etc/otelcol-config-full.yml
+      - --config=/etc/otelcol-config-observability.yml
+      - --config=/etc/otelcol-config-extras.yml
+      - --config=/etc/otelcol-glide-logs.yml
+      - --config=/etc/otelcol-glide-alerts.yml
+      - --feature-gates=service.profilesSupport

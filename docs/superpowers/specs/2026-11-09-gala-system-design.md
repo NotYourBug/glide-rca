@@ -4,7 +4,7 @@
 
 2026-11-16 流程补充：本文保留为前期全局设计基线。用户已认可全局路线，各阶段实施以根目录 [AGENTS.md](../../../AGENTS.md) 的设计确认/交付审查流程和对应阶段方案为准；首阶段为 [M0 环境与接口验证](../../design/stages/m0-design.md)。M0 当前不实现或调用付费模型，模型接口验证纳入后续模型阶段。
 
-2026-11-28状态补充：M0含日志修复、M1均已获用户交付审查通过。[M1阶段方案](../../design/stages/m1-design.md)及[固定版离线日志时间修订](../../design/stages/m1-amendment-log-time.md)保留为冻结契约；结果及已知限制见[M1交付记录](../../delivery/m1-validation.md)。离线kind缺失、BARO源码/论文差异、10秒桶/真实源时间、独立异常准入后Top6、固定六例分母均已落实；未来M2/M3复用这些契约，不把纯拓扑/RRF视为故障概率。用户已启动[M2阶段设计](../../design/stages/m2-design.md)，方案待确认、未开发；全局路线不变。
+2026-11-28状态补充：M0含日志修复、M1均已获用户交付审查通过。[M1阶段方案](../../design/stages/m1-design.md)及[固定版离线日志时间修订](../../design/stages/m1-amendment-log-time.md)保留为冻结契约；结果及已知限制见[M1交付记录](../../delivery/m1-validation.md)。离线kind缺失、BARO源码/论文差异、10秒桶/真实源时间、独立异常准入后Top6、固定六例分母均已落实；未来M2/M3复用这些契约，不把纯拓扑/RRF视为故障概率。用户已确认[M2 阶段方案](../../design/stages/m2-design.md)。M2 实现和验收已完成，待用户审查，见 [交付记录](../../delivery/m2-validation.md)。
 
 ## 1. 已确认的需求与设计决定
 
@@ -49,7 +49,7 @@
 
 SQLite 使用短事务、外键、busy timeout 和默认回滚日志，放在 Docker 本地命名卷。API 与 worker 可读写，但只允许一个 worker 领取诊断任务；不得把事务保持到网络调用结束，不在宿主映射/网络共享目录上并发写数据库。首版只运行一个活动诊断，其他排队；多 worker/多用户时迁移 PostgreSQL 和独立队列。
 
-M2待确认细化：先在当前Windows本机运行API/worker/poller，SQLite存普通本机NTFS目录，复用M1的固定loopback端点；应用容器化和Linux交付不在M2。此为[M2影响评估](../../design/stages/m2-design.md#7-全局架构影响评估)中的提案，并未提前改变已验收内容。
+M2 按获批方案在 Windows 主机运行 API、worker 和 poller，SQLite 存普通本机 NTFS 目录，复用 M1 回环端点。部署边界见 [M2 影响评估](../../design/stages/m2-design.md#7-全局架构影响评估)。
 
 ## 4. 可用资源与版本管理
 
@@ -92,7 +92,7 @@ flowchart LR
 
 部署形态为 Demo 原有服务，加 `gala-api` 和 `gala-worker` 两个进程/容器。前端构建后由 API 静态服务提供；开发时 Vite 单独运行并代理 `/api`。数据库、事故快照、模型调用元数据放在项目自己的命名卷中。导出通过 API 下载 ZIP/JSON/Markdown，数据库文件不交给前端。
 
-以上容器/命名卷与完整导出是前期目标形态；M2提议先交付本机进程、JSON/Markdown下载与基础页面，不交付ZIP、模型元数据、反馈学习和完整回放页。M2准确的文件、接口、执行隔离及验收以待确认阶段方案为准。
+容器和命名卷描述后续目标。M2 已完成本机进程、JSON/Markdown 下载和基础操作界面。文件、接口、执行隔离及验收以阶段方案和交付记录为准。
 
 Demo Collector 需要读取 Docker stats 的场景沿用其自身采集配置；GALA API/worker 不挂 Docker socket。故障操作由实验人员使用 Demo 控制界面完成；诊断 worker 不拥有故障开关、Docker 或集群变更接口。
 
@@ -320,7 +320,7 @@ retry 创建新 run，固定复用原 as_of/已验证快照及兼容阶段缓存
 
 首个连通性里程碑允许手动创建事故，首版最终验收还必须包含自动告警创建事故。Demo 未经核实不能假设自带符合需求的 Alertmanager；项目增加轻量 `alert_poller` 子命令，读取 Prometheus 固定规则并调用同一事故创建服务。Alertmanager webhook 保留为真实环境接入路径。
 
-M2只读调查发现：旧spanmetrics约60秒输出，不能直接支撑下述60秒窗口。待确认方案新增独立`glide.alert.span.metrics`指标流、10秒flush，保持旧M1指标/门槛不变；规则采用带质量门槛的Prometheus窗口估计，和M1精确10秒请求计数的算法准入不同。真实字段、流量、资源及Payment自动触发仍待实施验收，不以合成告警替代。
+M2 新增独立 `glide.alert.span.metrics` 指标流，每 10 秒 flush。规则采用带质量门槛的 Prometheus 窗口估计。Payment 已在 Demo 真实自动建单并完成恢复，原 M1 排名结果按实际质量记录。
 
 初始规则每 30 秒评估一次，观察最近 60 秒；使用明确的入口/目标服务集合和服务端 span 口径。请求数 ≥20 且错误率 >5%，连续 2 次成立触发；请求数 ≥20 且 P95 >1,000ms，连续 2 次成立触发延迟告警。默认入口 frontend，付款场景另监测 checkout/payment 的错误率；规则配置在故障实验前冻结，不根据答案挑服务。span 衍生指标的名称、span kind、错误 status 和时间单位须 M0 核实；没有合格序列则规则 unavailable，不能触发“正常”。
 

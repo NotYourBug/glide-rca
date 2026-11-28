@@ -1,0 +1,29 @@
+connectors:
+  span_metrics/glide_alert:
+    namespace: glide.alert.span.metrics
+    metrics_flush_interval: 10s
+    aggregation_temporality: AGGREGATION_TEMPORALITY_CUMULATIVE
+    exclude_dimensions: [span.name]
+    add_resource_attributes: true
+    aggregation_cardinality_limit: 1000
+    metrics_expiration: 0s
+    series_expiration: 0s
+    histogram:
+      unit: ms
+      explicit:
+        buckets: [2ms, 4ms, 6ms, 8ms, 10ms, 50ms, 100ms, 200ms, 400ms, 800ms, 1000ms, 1400ms, 2000ms, 5000ms, 10000ms, 15000ms]
+    exemplars:
+      enabled: false
+    events:
+      enabled: false
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [resource_detection, memory_limiter, transform/sanitize_spans, gen_ai_normalizer, transform/redact_sensitive_data, redaction]
+      exporters: [debug, otlp_grpc/jaeger, span_metrics, span_metrics/glide_alert]
+    metrics/glide_alert:
+      receivers: [span_metrics/glide_alert]
+      processors: [resource_detection, memory_limiter]
+      exporters: [otlp_http/prometheus]
