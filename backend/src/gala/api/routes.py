@@ -11,26 +11,33 @@ from starlette.responses import Response
 
 from .. import artifacts, incidents
 from ..snapshot import canonical_bytes
-from ..storage import models as m, repository as r
+from ..storage import agent_models as a, models as m, repository as r
 from ..storage.db import now_ms
 from ..time_policy import format_ns
-from .schemas import Create, EvidenceId, Refresh, RunId
+from .schemas import Create, EvidenceId, Refresh, Retry, RunId
 
 Key = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)]
 Size = Annotated[int, Query(ge=1, le=100)]
 
 
 def _present_run(conn, row):
+    from ..agent_runtime import usage_summary
+
     report = r.one(conn, m.reports, row["report_id"]) if row["report_id"] else None
     snapshot = r.one(conn, m.snapshots, row["snapshot_id"]) if row["snapshot_id"] else None
     timestamp = int(row["window_json"]["ready_at_ns"])
-    return {**{k: row[k] for k in ("id", "incident_id", "state", "trigger", "parent_run_id", "reason",
+    result = {**{k: row[k] for k in ("id", "incident_id", "state", "trigger", "parent_run_id", "reason",
                                    "elapsed_seconds", "snapshot_id")},
             "window": row["window_json"], "ready_at_ns": str(timestamp), "ready_at": format_ns(timestamp),
             "stop_pending": row["state"] in ("cancelled", "interrupted") and row["execution_job_name"] is not None,
             "report_status": report["status"] if report else None,
             "quality": {k: snapshot[k] for k in ("quality_degraded", "all_sources_unavailable")}
             if snapshot else None, "top_candidates": report["top_candidates"] if report else []}
+    agent = r.one(conn, a.agent_runs, row["id"])
+    if agent:
+        result.update(diagnosis_mode="agent", phase=agent["phase"], model_status=agent["model_status"],
+                      model_usage=usage_summary(conn, row["id"]), mock=agent["data"].get("mock", False))
+    return result
 
 
 def _present_incident(row):
@@ -247,8 +254,8 @@ def router(config, db):
             return _public(_present_run(conn, row))
 
     @api.post("/runs/{run_id}/retry", status_code=202)
-    def retry(run_id: RunId, key: Key):
-        return incidents.retry(config, db, key, run_id)
+    def retry(run_id: RunId, key: Key, payload: Retry | None = None):
+        return incidents.retry(config, db, key, run_id, payload.model_dump(exclude_none=True) if payload else {})
 
     @api.post("/incidents/{incident_id}/refresh", status_code=202)
     def refresh(incident_id: RunId, key: Key, payload: Refresh | None = None):

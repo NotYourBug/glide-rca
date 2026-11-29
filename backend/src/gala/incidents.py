@@ -99,12 +99,20 @@ def _space(config):
         raise RuntimeError("storage_limit")
 
 
+def _admit(conn, config, accepted, body, snapshot=None):
+    if body.get("diagnosis_mode") == "agent":
+        from .agent_runtime import admit_analysis
+
+        admit_analysis(conn, config, run_id=accepted["run_id"], snapshot=snapshot)
+
+
 def create(config, db, key, body):
     with db.write() as conn:
         digest, original = find_receipt(conn, "create", key, body)
         if original:
             return original
         _space(config)
+        snapshot = None
         if body["mode"] == "snapshot":
             snapshot = r.one(conn, m.snapshots, body["snapshot_id"])
             if not snapshot or not snapshot["registered"]:
@@ -123,6 +131,7 @@ def create(config, db, key, body):
             accepted = create_online(conn, config, incident_time_ns=body.get("incident_time_ns"),
                                      symptom=body.get("symptom"), entry_entity=body.get("entry_entity"),
                                      as_of_ns=body.get("as_of_ns"))
+        _admit(conn, config, accepted, body, snapshot)
         return _remember(conn, "create", key, digest, accepted)
 
 
@@ -133,22 +142,25 @@ def _reject_active(conn, incident_id):
         raise Conflict("active_run", active_run_id=active)
 
 
-def retry(config, db, key, run_id):
+def retry(config, db, key, run_id, body=None, *, analyze=False, mock=False):
     from .artifacts import snapshot_path
     from .snapshot import load_snapshot
 
-    operation = "retry:" + run_id
+    body = body or {}
+    operation = ("analyze:" if analyze else "retry:") + run_id
     with db.write() as conn:
         r.recover(conn)
-        _, original = find_receipt(conn, operation, key, {})
+        _, original = find_receipt(conn, operation, key, body)
         if original:
             return original
         previous = r.one(conn, m.runs, run_id)
         if not previous:
             raise Missing("run_not_found")
         if previous["state"] not in r.TERMINAL:
-            raise Conflict("run_not_retryable")
+            raise Conflict("run_not_analyzable" if analyze else "run_not_retryable")
         snap = r.one(conn, m.snapshots, previous["snapshot_id"]) if previous["snapshot_id"] else None
+        if analyze and (not snap or snap["all_sources_unavailable"]):
+            raise Conflict("snapshot_not_available")
     if snap:
         try:
             if load_snapshot(snapshot_path(config, snap))["content_digest"] != snap["content_digest"]:
@@ -156,7 +168,7 @@ def retry(config, db, key, run_id):
         except (ValueError, OSError):
             raise Conflict("artifact_corrupt") from None
     with db.write() as conn:
-        digest, original = find_receipt(conn, operation, key, {})
+        digest, original = find_receipt(conn, operation, key, body)
         if original:
             return original
         r.recover(conn)
@@ -166,7 +178,13 @@ def retry(config, db, key, run_id):
         _reject_active(conn, row["incident_id"])
         _space(config)
         accepted = _new_run(conn, row["incident_id"], row["input_json"], row["window_json"], row["config_hash"],
-                            trigger="retry", parent=run_id, snapshot=row["snapshot_id"])
+                            trigger="analyze" if analyze else "retry", parent=run_id, snapshot=row["snapshot_id"])
+        if mock:
+            from .agent_runtime import admit_analysis
+
+            admit_analysis(conn, config, run_id=accepted["run_id"], snapshot=snap, mock=True)
+        else:
+            _admit(conn, config, accepted, {"diagnosis_mode": "agent"} if analyze else body, snap)
         return _remember(conn, operation, key, digest, accepted)
 
 
@@ -201,4 +219,5 @@ def refresh(config, db, key, incident_id, body):
                            allow_historical=previous_max < tau + 1800 * SECOND)
         _space(config)
         accepted = _new_run(conn, incident_id, request, window, config.config_hash, trigger="refresh")
+        _admit(conn, config, accepted, body)
         return _remember(conn, operation, key, digest, accepted)

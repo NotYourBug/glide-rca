@@ -5,12 +5,14 @@ import { entityKey, entityName, formatNs, type Entity, type Evidence, type Evide
 
 const modalityLabels = { metrics: '指标', logs: '日志', traces: '链路' };
 
-export function EvidencePanel({ runId, entity, onClose }: { runId: string; entity: Entity | null; onClose: () => void }) {
+export function EvidencePanel({ runId, entity, initialEvidenceId, onClose }: {
+  runId: string; entity: Entity | null; initialEvidenceId?: string; onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [modality, setModality] = useState<Modality | ''>('');
   const [page, setPage] = useState<Page<Evidence> | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [evidenceId, setEvidenceId] = useState<string | null>(null);
+  const [evidenceId, setEvidenceId] = useState<string | null>(initialEvidenceId ?? null);
   const [detail, setDetail] = useState<EvidenceDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -29,6 +31,7 @@ export function EvidencePanel({ runId, entity, onClose }: { runId: string; entit
   }, []);
 
   useEffect(() => {
+    if (initialEvidenceId) return;
     const controller = new AbortController();
     const query = new URLSearchParams({ page_size: '20' });
     if (entity) query.set('entity_key', entityKey(entity));
@@ -41,7 +44,7 @@ export function EvidencePanel({ runId, entity, onClose }: { runId: string; entit
       .catch(reason => { if (!controller.signal.aborted) setError(reason); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [runId, entity, modality, cursor, revision]);
+  }, [runId, entity, modality, cursor, revision, initialEvidenceId]);
 
   useEffect(() => {
     if (!evidenceId) return;
@@ -56,7 +59,7 @@ export function EvidencePanel({ runId, entity, onClose }: { runId: string; entit
   return <dialog className="evidence-drawer" ref={dialog} aria-labelledby="evidence-heading" onCancel={event => { event.preventDefault(); onClose(); }}>
     <header className="section-heading"><h2 id="evidence-heading">证据</h2><button type="button" onClick={onClose} autoFocus>关闭</button></header>
     <div className="drawer-body">
-      <p>{entity ? entityName(entity) : '快照全部实体'}</p>
+      {!initialEvidenceId && <><p>{entity ? entityName(entity) : '快照全部实体'}</p>
       <label>模态<select value={modality} onChange={event => { setModality(event.target.value as Modality | ''); setPage(null); setCursor(null); setEvidenceId(null); }}>
         <option value="">全部模态</option>{Object.entries(modalityLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select></label>
@@ -70,6 +73,7 @@ export function EvidencePanel({ runId, entity, onClose }: { runId: string; entit
       </li>)}</ul> : !loading && error == null && <p className="empty">该筛选条件下没有证据。</p>}
       {page?.next_cursor && <button type="button" disabled={loading} onClick={() => error ? setRevision(revision + 1) : setCursor(page.next_cursor)}>加载更多证据</button>}
       {error != null && !page?.next_cursor && <button type="button" onClick={() => setRevision(revision + 1)}>重试读取</button>}
+      </>}
       {evidenceId && <div className="evidence-detail" aria-live="polite">
         <h3>证据预览</h3>
         <ErrorMessage error={detailError} />

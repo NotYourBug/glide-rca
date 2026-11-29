@@ -27,12 +27,38 @@ def main(argv=None):
     p = sub.add_parser("score")
     for option in ("reports", "labels", "output"):
         p.add_argument("--" + option, required=True, type=Path)
-    local_commands = ("init", "serve", "worker", "alert-poller", "register-snapshot")
+    local_commands = ("init", "serve", "worker", "alert-poller", "register-snapshot",
+                      "prepare-m3", "evaluate-m3", "model-policy", "analyze-mock")
     for name in local_commands:
         p = sub.add_parser(name)
         p.add_argument("--config", required=True, type=Path)
         if name == "register-snapshot":
             p.add_argument("--snapshot", required=True, type=Path)
+        elif name == "prepare-m3":
+            p.add_argument("--cache-root", type=Path)
+            p.add_argument("--blind-root", required=True, type=Path)
+            p.add_argument("--labels-root", required=True, type=Path)
+            source = p.add_mutually_exclusive_group()
+            source.add_argument("--download", action="store_true")
+            source.add_argument("--demo-selection", type=Path)
+        elif name == "evaluate-m3":
+            p.add_argument("--manifest", required=True, type=Path)
+            p.add_argument("--batch-id")
+            p.add_argument("--enqueue", action="store_true")
+            p.add_argument("--mock", action="store_true")
+            p.add_argument("--max-slots", type=int)
+            p.add_argument("--release", help="Observed provider release identifier for a distinct frozen batch")
+            p.add_argument("--seal", type=Path)
+        elif name == "model-policy":
+            p.add_argument("action", choices=("status", "enable", "disable", "probe"))
+            p.add_argument("--key", help="Optional idempotency key for the synthetic probe")
+        elif name == "analyze-mock":
+            p.add_argument("--run-id", required=True)
+            p.add_argument("--key", required=True, help="Idempotency key for the local mock action")
+    p = sub.add_parser("score-m3")
+    p.add_argument("--sealed", required=True, type=Path)
+    p.add_argument("--labels-root", required=True, type=Path)
+    p.add_argument("--output", required=True, type=Path)
     try:
         args = parser.parse_args(argv)
         if args.command in local_commands:
@@ -59,6 +85,10 @@ def main(argv=None):
             result = prepare_cases(args.catalog, args.quarantine_root, args.blind_root, args.score_root)
             print(json.dumps(result, default=str))
             return int(any(row.get("import_status") != "ok" for row in result["cases"]))
+        elif args.command == "score-m3":
+            from .evaluation.m3_score import score_m3
+
+            print(json.dumps({"scores": str(score_m3(args.sealed, args.labels_root, args.output))}))
         else:
             from .evaluation.score import score_reports
             from .snapshot import _safe_path
@@ -90,6 +120,7 @@ def _local(args):
     from sqlalchemy.exc import SQLAlchemyError
 
     from .app_config import load
+    from .llm.budget import BudgetError
     from .storage.db import Database, configure_log
 
     try:
@@ -115,13 +146,50 @@ def _local(args):
                 from .alerts.poller import run
 
                 run(config, db)
-            else:
+            elif args.command == "register-snapshot":
                 from .artifacts import register
 
                 print(json.dumps(register(config, db, args.snapshot)))
+            elif args.command == "analyze-mock":
+                from .incidents import retry
+
+                print(json.dumps(retry(config, db, args.key, args.run_id, {"mock": True}, analyze=True, mock=True)))
+            elif args.command == "model-policy":
+                from .agent_runtime import enqueue_probe
+                from .llm import budget
+
+                if args.action in ("enable", "disable"):
+                    budget.set_authorization(db, args.action == "enable")
+                result = (enqueue_probe(config, db, args.key or uuid.uuid4().hex) if args.action == "probe"
+                          else budget.status(db))
+                print(json.dumps(result))
+            elif args.command == "prepare-m3":
+                from .evaluation import m3_prepare
+
+                if args.demo_selection:
+                    result = m3_prepare.prepare_demo_m3(config, db, args.demo_selection,
+                                                        args.blind_root, args.labels_root)
+                elif args.cache_root:
+                    result = m3_prepare.prepare_m3(config, db, args.cache_root, args.blind_root,
+                                                  args.labels_root, download=args.download)
+                else:
+                    raise ValueError("cache_root_required")
+                print(json.dumps(result, default=str))
+            elif args.command == "evaluate-m3":
+                from .evaluation.m3_batch import evaluate_m3, seal_batch
+
+                result = evaluate_m3(config, db, args.manifest, batch_id=args.batch_id, enqueue=args.enqueue,
+                                     mock=args.mock, max_slots=args.max_slots, release=args.release)
+                if args.seal:
+                    result["sealed"] = str(seal_batch(config, db, result["batch_id"], args.seal))
+                print(json.dumps(result, default=str))
+    except BudgetError as exc:
+        print(json.dumps({"error": exc.code, "kind": "model_policy"}))
+        return 3
     except (ValueError, OSError, RuntimeError, SQLAlchemyError) as exc:
         allowed = {"database_not_initialized", "incompatible_database_schema", "storage_limit",
-                   "snapshot_id_conflict", "execution_slot_busy", "config_unavailable"}
+                   "snapshot_id_conflict", "execution_slot_busy", "config_unavailable", "cache_root_required",
+                   "snapshot_not_available", "run_not_analyzable", "model_not_authorized"}
         print(json.dumps({"error": str(exc) if str(exc) in allowed else "local_operation_failed",
                           "kind": type(exc).__name__}))
         return 3

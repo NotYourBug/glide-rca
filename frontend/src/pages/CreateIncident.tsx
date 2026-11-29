@@ -53,13 +53,15 @@ export function CreateIncident() {
       const asOf = String(fields.get('as_of') ?? '');
       const symptom = String(fields.get('symptom') ?? '').trim();
       const entry = environment?.services.find(service => entityKey(service) === fields.get('entry_entity'));
-      const payload = mode === 'snapshot' ? { mode, snapshot_id: snapshotId } : {
+      const diagnosis = fields.get('agent') === 'on' ? { diagnosis_mode: 'agent' } : {};
+      const payload = mode === 'snapshot' ? { mode, snapshot_id: snapshotId, ...diagnosis } : {
         mode,
         environment_id: environmentId,
         ...(entry ? { entry_entity: entry } : {}),
         ...(symptom ? { symptom } : {}),
         ...(incidentTime ? { incident_time_ns: inputNs(incidentTime) } : {}),
         ...(asOf ? { as_of_ns: inputNs(asOf) } : {}),
+        ...diagnosis,
       };
       const result = await post<ReceivedRun>('/incidents', payload);
       if (result) setReceived(result);
@@ -96,6 +98,10 @@ export function CreateIncident() {
             {nextCursor && <button type="button" disabled={loading} onClick={() => setCursor(nextCursor)}>加载更多快照</button>}
             {!loading && !snapshots.length && loadError == null && <p className="muted">暂无已注册盲快照。</p>}
           </div>}
+          <div className="diagnosis-choice">
+            <label className="check-label"><input type="checkbox" name="agent" /> 增加智能分析</label>
+            <small>启用后先计算基线，再向 DeepSeek 发送经授权的脱敏事实。模型调用可能产生费用。 <a href="/sources#model-status">查看权限与额度</a></small>
+          </div>
         </fieldset>
         <ErrorMessage error={error} focus />
         <button className="primary" type="submit" disabled={busy || loading || (mode === 'snapshot' ? !snapshotId : !environmentId)}>{busy ? '正在提交…' : '提交诊断'}</button>

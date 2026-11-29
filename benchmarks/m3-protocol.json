@@ -1,0 +1,26 @@
+{
+  "schema_version": "glide.m3.protocol.v1",
+  "dataset": "phamquiluan/RCAEval",
+  "revision": "afeacb11bcc94dadfd1c8f483ee4377b2b8b614e",
+  "subset": "RE2-OB",
+  "source_repetitions": [2, 3],
+  "source_cases": 60,
+  "source_files": 240,
+  "source_bytes": 617517331,
+  "catalog_sha256": "eb89a63c50d90ad3b47a9f6119c10573a48b13208ded1f69b61a0dc45b5cd0cb",
+  "mapping": "../configs/m1.rcaeval-mapping.json",
+  "alert_profile": "../configs/m3.rcaeval-alert-profile.json",
+  "demo_main_windows": 14,
+  "paired_model_variants": ["full", "no_graph"],
+  "model_repetitions": [
+    {"repetition_id": 1, "seed": 11},
+    {"repetition_id": 2, "seed": 23},
+    {"repetition_id": 3, "seed": 37}
+  ],
+  "max_requests_per_model_slot": 18,
+  "reserve_usd_micros_per_model_slot": 45600,
+  "alert_association_seconds": 300,
+  "evaluation_quota_bytes": 21474836480,
+  "source_quota_bytes": 1073741824,
+  "minimum_free_bytes": 268435456
+}

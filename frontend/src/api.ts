@@ -21,6 +21,15 @@ const errorMessages: Record<string, string> = {
   artifact_corrupt: '产物完整性校验失败，请检查本机数据。', not_ready: '本次运行尚无可读取的产物。',
   backend_unavailable: '本机 API 暂不可用，请稍后重试。', database_not_initialized: '本机工作台数据库尚未初始化。',
   origin_denied: '本机 API 拒绝了当前来源。', host_denied: '本机 API 拒绝了当前访问地址。',
+  analysis_not_ready: '本次运行暂无已登记的智能分析。',
+  fact_not_found: '在本次分析中找不到该派生事实。',
+  evaluation_not_found: '找不到该评测批次。',
+  model_disabled: '付费智能分析未启用。仍可运行确定性基线。',
+  model_not_authorized: '智能分析尚未获得本机授权。',
+  model_source_unverified: '该快照缺少可核验的出站来源收据。',
+  model_source_not_authorized: '该快照的来源未获本机出站授权。',
+  model_price_expired: '本机模型价格档案已过期。',
+  model_profile_unavailable: '本机模型档案不可用。',
 };
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

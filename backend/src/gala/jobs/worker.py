@@ -1,15 +1,16 @@
 """Single supervisor for durable tasks and fenced artifact publication."""
 import hashlib
 import json
+import os
 import time
 from uuid import uuid4
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import OperationalError
 
-from .. import artifacts
+from .. import agent_runtime, artifacts
 from ..snapshot import _contained, _safe_path, _write, canonical_bytes
-from ..storage import models as m, repository as r
+from ..storage import agent_models as a, models as m, repository as r
 from ..storage.db import file_lock, log_event, now_ms, sqlite_busy
 from .executor import ExecutionError, execute, reap
 from .windows_job import job_name
@@ -27,6 +28,9 @@ def _old_jobs(config, db):
         _clean_publish_lock(config, row)
         with db.write() as conn:
             r.execution_stopped(conn, row["id"], name)
+            from ..llm import budget
+
+            budget.recover_attempts(conn, row["id"])
 
 
 def _clean_publish_lock(config, row):
@@ -60,30 +64,7 @@ def _config(config, digest):
         raise ValueError("config_unavailable") from None
 
 
-def _stage(config, db, claimed, folder, snap):
-    run_id, token = claimed["id"], claimed["token"]
-    collect = claimed["state"] == "collecting"
-    seconds = 240 if collect else 60
-    operation = "collect" if collect else "diagnose"
-    name = job_name(config.store, run_id, token)
-    root = _safe_path(config.state / "jobs" / run_id / str(token))
-    root.mkdir(parents=True, exist_ok=True)
-    quota = artifacts.available_bytes(config)
-    if quota <= 0:
-        raise ExecutionError("storage_limit")
-    output = folder / ("snapshots" if collect else "report")
-    spec = {"operation": operation, "output_path": str(output), "quota_bytes": quota,
-            "result_path": str(root / (operation + "-result.json"))}
-    if collect:
-        spec.update(config=_config(config, claimed["config_hash"]), incident=claimed["input_json"])
-    else:
-        spec.update(snapshot_path=str(artifacts.snapshot_path(config, snap)), manifest_sha256=snap["manifest_sha256"])
-    job_file = root / (operation + ".json")
-    _write(job_file, canonical_bytes(spec))
-    deadline = time.monotonic() + seconds
-    with db.write() as conn:
-        if not r.start_stage(conn, claimed, name, seconds):
-            raise ExecutionError("execution_revoked")
+def _lease(db, claimed):
     heartbeat = time.monotonic() + 5
 
     def alive():
@@ -97,7 +78,42 @@ def _stage(config, db, claimed, folder, snap):
         with db.read() as conn:
             return r.fence(conn, claimed)
 
-    outcome = execute(job_file, name, deadline, alive)
+    return alive
+
+
+def _stage(config, db, claimed, folder, snap, *, total=None, limit=None, evaluation=False):
+    run_id, token = claimed["id"], claimed["token"]
+    collect = claimed["state"] == "collecting"
+    seconds = 240 if collect else 60
+    deadline = time.monotonic() + seconds
+    if total is not None:
+        deadline = min(deadline, total - 5)
+    if limit is not None:
+        deadline = min(deadline, limit)
+    if deadline <= time.monotonic():
+        raise ExecutionError("deadline_exceeded")
+    operation = "collect" if collect else "diagnose"
+    name = job_name(config.store, run_id, token)
+    root = _safe_path(config.state / "jobs" / run_id / str(token))
+    root.mkdir(parents=True, exist_ok=True)
+    quota = min(artifacts.available_bytes(config, evaluation=evaluation), 5 * 1024**3)
+    if quota <= 0:
+        raise ExecutionError("storage_limit")
+    output = folder / ("snapshots" if collect else "report")
+    spec = {"operation": operation, "output_path": str(output), "quota_bytes": quota,
+            "result_path": str(root / (operation + "-result.json"))}
+    if collect:
+        spec.update(config=_config(config, claimed["config_hash"]), incident=claimed["input_json"])
+    else:
+        spec.update(snapshot_path=str(artifacts.snapshot_path(config, snap)), manifest_sha256=snap["manifest_sha256"])
+    job_file = root / (operation + ".json")
+    _write(job_file, canonical_bytes(spec))
+    demo = collect and agent_runtime.demo_collection(claimed["config_hash"])
+    with db.write() as conn:
+        if not r.start_stage(conn, claimed, name, max(0, deadline - time.monotonic())):
+            raise ExecutionError("execution_revoked")
+
+    outcome = execute(job_file, name, deadline, _lease(db, claimed))
     log_event(run_id=run_id, stage=claimed["state"], elapsed_seconds=outcome["elapsed_seconds"])
     if time.monotonic() >= deadline:
         raise ExecutionError("deadline_exceeded")
@@ -114,45 +130,148 @@ def _stage(config, db, claimed, folder, snap):
             row = {k: outcome[k] for k in ("snapshot_id", "content_digest", "manifest_sha256", "incident",
                                           "window", "all_sources_unavailable", "quality_degraded")}
             published = r.attach_snapshot(conn, claimed, row | {
-                "relative_path": path.relative_to(config.store).as_posix(), "registered": False,
+                "relative_path": artifacts.artifact_relative(config, path, evaluation=evaluation), "registered": False,
                 "validated_at_ns": time.time_ns()})
+            if published and demo:
+                from ..llm.budget import register_source
+
+                register_source(conn, row["snapshot_id"], row["content_digest"], "demo", claimed["config_hash"])
         else:
             if outcome["snapshot_id"] != snap["snapshot_id"] or outcome["content_digest"] != snap["content_digest"]:
                 raise ExecutionError("artifact_corrupt")
             report = {"id": uuid4().hex, "run_id": run_id, "snapshot_id": snap["snapshot_id"],
-                      "relative_path": output.relative_to(config.store).as_posix(),
+                      "relative_path": artifacts.artifact_relative(config, output, evaluation=evaluation),
                       **{k: outcome[k] for k in ("files", "execution_id", "status", "top_candidates")}}
-            published = r.finish(conn, claimed, "partial" if snap["quality_degraded"] else "completed",
-                                 elapsed=outcome["elapsed_seconds"], report=report,
-                                 metrics={"peak_job_bytes": outcome["peak_job_bytes"]})
+            if total is not None:
+                published = agent_runtime.index_baseline(conn, claimed, snap, report, reused=False)
+            else:
+                agent_runtime.record_baseline(conn, claimed, snap, False)
+                published = r.finish(conn, claimed, "partial" if snap["quality_degraded"] else "completed",
+                                     elapsed=outcome["elapsed_seconds"], report=report,
+                                     metrics={"peak_job_bytes": outcome["peak_job_bytes"]})
         if not published:
             raise ExecutionError("execution_revoked")
         r.execution_stopped(conn, run_id, name)
 
 
-def _run_claimed(config, db, claimed):
-    folder = _safe_path(config.store / "attempts" / claimed["id"] / str(claimed["token"]))
-    started = time.monotonic()
+def _agent_stage(config, db, claimed, snap, folder, started, deadline, *, evaluation):
+    from ..llm import budget
+
+    with db.read() as conn:
+        run = r.one(conn, m.runs, claimed["id"])
+        report = r.one(conn, m.reports, run["report_id"])
+        agent = r.one(conn, a.agent_runs, run["id"])
+    bound = deadline - 5
+    if time.monotonic() >= bound:
+        raise ExecutionError("deadline_exceeded")
+    quota = min(artifacts.available_bytes(config, evaluation=evaluation), artifacts.ANALYSIS_LIMIT)
+    if quota <= 0:
+        raise ExecutionError("storage_limit")
+    root = _safe_path(config.state / "jobs" / claimed["id"] / str(claimed["token"]))
+    root.mkdir(parents=True, exist_ok=True)
+    name = job_name(config.store, claimed["id"], claimed["token"])
+    staging = folder / "analysis-stage"
+    spec = {"operation": "agent", "run": {key: run[key] for key in (
+        "id", "state", "owner", "token", "parent_run_id")}, "agent": agent, "deadline": deadline,
+        "job_name": name, "db_path": str(config.db_path), "output_path": str(staging),
+        "quota_bytes": quota, "result_path": str(root / "agent-result.json"),
+        "snapshot_path": str(artifacts.snapshot_path(config, snap)), "manifest_sha256": snap["manifest_sha256"],
+        "baseline_path": str(artifacts.artifact_path(config, report["relative_path"])),
+        "baseline_files": report["files"]}
+    if not agent["data"]["mock"]:
+        spec["profile_path"] = str(config.state / "configs" / (agent["profile_hash"] + ".json"))
+    file = root / "agent.json"
+    _write(file, canonical_bytes(spec))
+    with db.write() as conn:
+        if not r.start_stage(conn, claimed, name, max(0, deadline - time.monotonic())):
+            raise ExecutionError("execution_revoked")
+    outcome = execute(file, name, deadline, _lease(db, claimed))
+    if outcome["snapshot_id"] != snap["snapshot_id"] or outcome["content_digest"] != snap["content_digest"]:
+        raise ExecutionError("artifact_corrupt")
+    if {path.name for path in staging.iterdir()} != set(artifacts.ANALYSIS_FILES):
+        raise ExecutionError("artifact_corrupt")
+    index = {key: outcome[key] for key in ("files", "status", "model_status", "top_candidates")}
+    temporary = index | {"relative_path": artifacts.artifact_relative(config, staging, evaluation=evaluation)}
+    payload = artifacts.validate_analysis(config, temporary, snap, run_id=claimed["id"],
+                                          baseline_hash=agent["baseline_hash"], deadline=deadline)
+    final = folder / "analysis"
+    model_status = index["model_status"]
+    partial = snap["quality_degraded"] or model_status not in ("success", "no_candidates") or payload.get("partial")
+    with db.write() as conn:
+        if time.monotonic() >= deadline or not r.fence(conn, claimed, deadline=True):
+            raise ExecutionError("execution_revoked")
+        budget.recover_attempts(conn, claimed["id"])
+        os.rename(staging, final)
+        if time.monotonic() >= deadline or not agent_runtime.finish(
+                conn, claimed, "partial" if partial else "completed", model_status,
+                elapsed=time.monotonic() - started,
+                report=index | {"relative_path": artifacts.artifact_relative(config, final, evaluation=evaluation)},
+                metrics={"peak_job_bytes": outcome["peak_job_bytes"]}):
+            raise ExecutionError("execution_revoked")
+        r.execution_stopped(conn, claimed["id"], name)
+
+
+def _run_claimed(config, db, claimed, started, agent):
+    with db.read() as conn:
+        snap = r.one(conn, m.snapshots, claimed["snapshot_id"]) if claimed["snapshot_id"] else None
+    evaluation = bool(claimed["trigger"] == "evaluation" or agent and agent["batch_id"] or
+                      snap and snap["relative_path"].startswith(artifacts.EVALUATION_PREFIX))
+    store = artifacts.store_root(config, evaluation=evaluation)
+    folder = _safe_path(store / "attempts" / claimed["id"] / str(claimed["token"]))
+    deadline = started + 300 if agent else None
     try:
         folder.mkdir(parents=True)
         if claimed["state"] == "collecting":
-            _stage(config, db, claimed, folder, None)
+            _stage(config, db, claimed, folder, None, total=deadline, evaluation=evaluation)
         with db.read() as conn:
             claimed = r.one(conn, m.runs, claimed["id"])
             snap = r.one(conn, m.snapshots, claimed["snapshot_id"]) if claimed["snapshot_id"] else None
         if claimed["state"] == "ranking":
             if snap["all_sources_unavailable"]:
                 raise ExecutionError("all_sources_unavailable")
-            _stage(config, db, claimed, folder, snap)
-    except (ExecutionError, OSError, ValueError, KeyError, TypeError) as exc:
+            reuse_until = min(time.monotonic() + 60, deadline - 5) if agent else time.monotonic() + 60
+            shared = (agent_runtime.verified_baseline(config, db, claimed, snap, reuse_until)
+                      if agent or evaluation else None)
+            if shared is not None:
+                with db.write() as conn:
+                    if time.monotonic() >= reuse_until:
+                        raise ExecutionError("deadline_exceeded")
+                    if agent:
+                        indexed = agent_runtime.index_baseline(conn, claimed, snap, shared, reused=True,
+                                                               require_deadline=False)
+                    else:
+                        name = job_name(config.store, claimed["id"], claimed["token"])
+                        indexed = r.start_stage(conn, claimed, name, max(0, reuse_until - time.monotonic()))
+                        if indexed:
+                            indexed = r.finish(conn, claimed, "partial" if snap["quality_degraded"] else "completed",
+                                               elapsed=time.monotonic() - started, report=shared)
+                            r.execution_stopped(conn, claimed["id"], name)
+                    if not indexed:
+                        raise ExecutionError("execution_revoked")
+            else:
+                _stage(config, db, claimed, folder, snap, total=deadline, limit=reuse_until, evaluation=evaluation)
+            if agent:
+                _agent_stage(config, db, claimed, snap, folder, started, deadline, evaluation=evaluation)
+        elif agent and claimed["state"] == "failed":
+            with db.write() as conn:
+                conn.execute(update(a.agent_runs).where(a.agent_runs.c.run_id == claimed["id"]).values(
+                    phase="terminal", model_status="baseline_fallback"))
+    except (ExecutionError, OSError, ValueError, KeyError, TypeError, RuntimeError, StopIteration) as exc:
         reason = getattr(exc, "code", None)
         if reason is None:
-            reason = "config_unavailable" if str(exc) == "config_unavailable" else "artifact_corrupt"
+            reason = ("deadline_exceeded" if isinstance(exc, TimeoutError) else "config_unavailable"
+                      if str(exc) == "config_unavailable" else "artifact_corrupt")
         log_event(run_id=claimed["id"], stage=claimed["state"], error_code=reason,
                   elapsed_seconds=time.monotonic() - started)
         with db.write() as conn:
-            r.finish(conn, claimed, "failed", reason=reason, elapsed=time.monotonic() - started,
-                     metrics=getattr(exc, "metrics", None))
+            if agent:
+                row = r.one(conn, m.runs, claimed["id"])
+                agent_runtime.finish(conn, claimed, "partial" if row["report_id"] else "failed",
+                                     "baseline_fallback", reason=reason, elapsed=time.monotonic() - started,
+                                     metrics=getattr(exc, "metrics", None))
+            else:
+                r.finish(conn, claimed, "failed", reason=reason, elapsed=time.monotonic() - started,
+                         metrics=getattr(exc, "metrics", None))
         if reason in ("execution_blocked", "execution_unavailable"):
             raise
     finally:
@@ -166,6 +285,10 @@ def _run_claimed(config, db, claimed):
             _clean_publish_lock(config, row)
             with db.write() as conn:
                 r.execution_stopped(conn, row["id"], name)
+                if agent:
+                    from ..llm import budget
+
+                    budget.recover_attempts(conn, row["id"])
 
 
 def step(config, db, owner):
@@ -173,11 +296,13 @@ def step(config, db, owner):
         with file_lock(config.state / "store.lock"):
             _old_jobs(config, db)
             with db.write() as conn:
+                started = time.monotonic()
                 claimed = r.claim(conn, owner)
                 if claimed:
                     r.status(conn, "worker", "ok")
+                    agent = agent_runtime.claimed_deadline(conn, claimed["id"])
             if claimed:
-                _run_claimed(config, db, claimed)
+                _run_claimed(config, db, claimed, started, agent)
             return claimed is not None
     except BlockingIOError:
         with db.write() as conn:

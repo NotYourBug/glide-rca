@@ -14,6 +14,23 @@ from .identity import entity_key
 from .snapshot import COLLECTIONS, MAX_RAW_BYTES, _contained, _digest, _safe_path, _write, canonical_bytes
 
 PREVIEW_BYTES = 64 * 1024
+EVALUATION_PREFIX = "m3-eval/"
+EVALUATION_QUOTA = 20 * 1024**3
+
+
+def store_root(config, *, evaluation=False):
+    return config.eval_root if evaluation else config.store
+
+
+def artifact_path(config, relative):
+    if relative.startswith(EVALUATION_PREFIX):
+        return _contained(_safe_path(config.eval_root), relative.removeprefix(EVALUATION_PREFIX))
+    return _contained(_safe_path(config.store), relative)
+
+
+def artifact_relative(config, path, *, evaluation=False):
+    relative = path.relative_to(store_root(config, evaluation=evaluation)).as_posix()
+    return EVALUATION_PREFIX + relative if evaluation else relative
 
 
 def _inventory(root, *, deadline=None):
@@ -66,7 +83,7 @@ def manifest(path, *, expected_sha=None, deadline=None):
 
 
 def snapshot_path(config, row):
-    path = _contained(_safe_path(config.store), row["relative_path"])
+    path = artifact_path(config, row["relative_path"])
     value, _ = manifest(path, expected_sha=row["manifest_sha256"])
     if value.get("snapshot_id") != row["snapshot_id"] or value.get("content_digest") != row["content_digest"]:
         raise ValueError("artifact_corrupt")
@@ -84,9 +101,11 @@ def verified_bytes(path, descriptor):
     return data
 
 
-def available_bytes(config):
-    used = sum(path.stat().st_size for path in _inventory(config.store))
-    return max(0, min(QUOTA_BYTES - used, shutil.disk_usage(config.root).free - DISK_RESERVE))
+def available_bytes(config, *, evaluation=False):
+    root = store_root(config, evaluation=evaluation)
+    quota = EVALUATION_QUOTA if evaluation else QUOTA_BYTES
+    used = sum(path.stat().st_size for path in _inventory(root))
+    return max(0, min(quota - used, shutil.disk_usage(root).free - DISK_RESERVE))
 
 
 def _check_time(deadline):
@@ -114,7 +133,7 @@ def _verify_import(config, source, sha, deadline):
         raise
 
 
-def register(config, db, source):
+def register(config, db, source, *, evaluation=False):
     from sqlalchemy import update
 
     from .storage import models as m, repository as r
@@ -122,8 +141,11 @@ def register(config, db, source):
 
     deadline = time.monotonic() + 60
     source = _safe_path(source)
-    if (source == config.store or source.is_relative_to(config.store)
-            or config.store.is_relative_to(source)
+    store = _safe_path(store_root(config, evaluation=evaluation))
+    blind = _safe_path(config.eval_root / "blind")
+    prepared = evaluation and source != blind and source.is_relative_to(blind)
+    roots = (config.store,) if prepared else (config.store, config.eval_root)
+    if (any(source.is_relative_to(root) or root.is_relative_to(source) for root in roots)
             or any(p.startswith(".pending-") for p in source.parts)):
         raise ValueError("invalid_snapshot_source")
     source_meta, source_sha = manifest(source, deadline=deadline)
@@ -138,7 +160,7 @@ def register(config, db, source):
         if existing:
             if existing["content_digest"] != digest or existing["manifest_sha256"] != source_sha:
                 raise ValueError("snapshot_id_conflict")
-            existing_path = _contained(config.store, existing["relative_path"])
+            existing_path = artifact_path(config, existing["relative_path"])
             _verify_import(config, existing_path, source_sha, deadline)
             _check_time(deadline)
             if not existing["registered"]:
@@ -148,9 +170,10 @@ def register(config, db, source):
         manifest_file = source / "manifest.json"
         manifest_bytes = manifest_file.stat().st_size
         required = manifest_bytes + sum(x["bytes"] for x in source_meta["files"])
-        if required > available_bytes(config):
+        store.mkdir(parents=True, exist_ok=True)
+        if required > available_bytes(config, evaluation=evaluation):
             raise RuntimeError("storage_limit")
-        imports = _safe_path(config.store / "imports")
+        imports = _safe_path(store / "imports")
         imports.mkdir(exist_ok=True)
         import_id = uuid4().hex
         pending = imports / (".pending-" + import_id)
@@ -176,13 +199,13 @@ def register(config, db, source):
                 os.fsync(replica.fileno())
         data = _verify_import(config, pending, source_sha, deadline)
         _check_time(deadline)
-        if shutil.disk_usage(config.root).free < DISK_RESERVE:
+        if shutil.disk_usage(store).free < DISK_RESERVE:
             raise RuntimeError("storage_limit")
         final = imports / import_id
         os.rename(pending, final)
         status = {key: data[key] for key in ("all_sources_unavailable", "quality_degraded")}
         row = {"snapshot_id": sid, "content_digest": digest, "manifest_sha256": source_sha,
-               "relative_path": final.relative_to(config.store).as_posix(),
+               "relative_path": artifact_relative(config, final, evaluation=evaluation),
                "incident": data["incident"], "window": data["window"], "validated_at_ns": time.time_ns(),
                "registered": True, **status}
         with db.write() as conn:
@@ -211,8 +234,60 @@ def quality_flags(data):
 def read_report(config, row, name):
     if name not in ("report.json", "graph.json", "report.md", "run.json"):
         raise ValueError("invalid_artifact")
-    base = _contained(_safe_path(config.store), row["relative_path"])
+    base = artifact_path(config, row["relative_path"])
     return verified_bytes(_contained(base, name), row["files"][name])
+
+
+ANALYSIS_FILES = ("analysis.json", "analysis.md", "facts.jsonl", "manifest.json")
+ANALYSIS_LIMIT = 2 * 1024**2
+
+
+def read_analysis(config, row, name="analysis.json"):
+    if name not in ANALYSIS_FILES or set(row["files"]) != set(ANALYSIS_FILES):
+        raise ValueError("invalid_analysis_file")
+    if (sum(item["bytes"] for item in row["files"].values()) > ANALYSIS_LIMIT
+            or row["files"]["analysis.json"]["bytes"] > 1024**2):
+        raise ValueError("artifact_corrupt")
+    return verified_bytes(_contained(artifact_path(config, row["relative_path"]), name), row["files"][name])
+
+
+def validate_analysis(config, row, snapshot, *, run_id, baseline_hash, deadline):
+    from .agent.report import _fact_index, _references
+    from .time_policy import parse_ns
+
+    payload = {name: read_analysis(config, row, name) for name in ANALYSIS_FILES}
+    report, index = (json.loads(payload[name]) for name in ("analysis.json", "manifest.json"))
+    expected = {"snapshot_id": snapshot["snapshot_id"], "content_digest": snapshot["content_digest"],
+                "baseline_hash": baseline_hash}
+    if (index != {"schema_version": "glide.agent-manifest.v1", **expected,
+                  "files": {name: row["files"][name] for name in ANALYSIS_FILES if name != "manifest.json"}}
+            or report["schema_version"] != "glide.agent-report.v1" or report["run_id"] != run_id
+            or any(report[key] != value for key, value in expected.items())
+            or any(report[key] != row[key] for key in ("status", "model_status"))
+            or report["ranking"][:6] != row["top_candidates"]
+            or canonical_bytes(report["window"]) != canonical_bytes(snapshot["window"])):
+        raise ValueError("artifact_corrupt")
+    bounds = tuple(parse_ns(report["window"][key]) for key in ("baseline_start_ns", "as_of_ns"))
+    facts = _fact_index((json.loads(line) for line in payload["facts.jsonl"].splitlines()),
+                        expected["snapshot_id"], expected["content_digest"], bounds)
+    if not set(_references(report)) <= facts.keys():
+        raise ValueError("artifact_corrupt")
+    remaining = {parent for fact in facts.values() for parent in fact["parent_ids"]}
+    if remaining:
+        path = snapshot_path(config, snapshot)
+        meta, _ = manifest(path, expected_sha=snapshot["manifest_sha256"], deadline=deadline)
+        item = next(entry for entry in meta["files"] if entry["path"] == "evidence.jsonl")
+
+        def collect(_, raw):
+            _check_time(deadline)
+            if remaining:
+                remaining.discard(json.loads(raw)["evidence_id"])
+
+        _rows(path, item, collect)
+        if remaining:
+            raise ValueError("artifact_corrupt")
+    _check_time(deadline)
+    return report
 
 
 def encode_cursor(value):
@@ -267,7 +342,7 @@ def _row(path, item, index):
 
 
 def _evidence_files(config, snapshot):
-    path = _contained(_safe_path(config.store), snapshot["relative_path"])
+    path = artifact_path(config, snapshot["relative_path"])
     meta, _ = manifest(path, expected_sha=snapshot["manifest_sha256"])
     if meta.get("content_digest") != snapshot["content_digest"] or meta.get("snapshot_id") != snapshot["snapshot_id"]:
         raise ValueError("artifact_corrupt")

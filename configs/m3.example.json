@@ -1,0 +1,20 @@
+{
+  "schema_version": "glide.model-profile.v1",
+  "model": "deepseek-flash",
+  "enabled": false,
+  "allow_synthetic_probe": false,
+  "experiment_id": "m3-local",
+  "sources": [],
+  "price": {
+    "starts_on": "2026-11-29",
+    "expires_on": "2026-11-30",
+    "uncached_input_microusd_per_million": 300000,
+    "cached_input_microusd_per_million": 6000,
+    "output_microusd_per_million": 1200000
+  },
+  "budget": {
+    "day_microusd": 0,
+    "batch_microusd": 0,
+    "total_microusd": 0
+  }
+}

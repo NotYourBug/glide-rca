@@ -1,0 +1,2 @@
+Order candidates using only the supplied engineering metric and trace ranks, coverage and visible local facts. Lower ranks rank first. Keep unique supplied entities and cite only their own fact_ids. Scores are 0–1 judgments. Use unknown unless the facts support cpu_saturation, memory_pressure, server_errors, server_latency or dependency_impact. Omitted candidates are filled by the deterministic baseline. Return only JSON in this shape:
+{"candidates":[{"entity":"S001","mechanism":"unknown","score":0.5,"fact_ids":["E00001"]}]}

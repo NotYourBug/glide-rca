@@ -1,4 +1,4 @@
-"""Fixed, database-free M2 child entry point."""
+"""Fixed collection, baseline, verification, and narrowly bound agent Jobs."""
 
 import errno
 import hashlib
@@ -42,18 +42,25 @@ def read_job(path: Path) -> dict:
 
     data = read_json(_safe_path(path), JOB_LIMIT)
     operation = data.get("operation")
-    if operation not in ("collect", "diagnose", "verify"):
+    if operation not in ("collect", "diagnose", "verify", "agent"):
         raise ValueError("Unknown fixed stage operation")
     paths = ["result_path"]
-    if operation in ("collect", "diagnose"):
+    if operation != "verify":
         paths.append("output_path")
         quota = data.get("quota_bytes")
-        if type(quota) is not int or not 0 <= quota <= 5 * 1024**3:
+        if type(quota) is not int or not 0 <= quota <= (2 * 1024**2 if operation == "agent" else 5 * 1024**3):
             raise ValueError("Invalid stage output quota")
     if operation != "collect":
         paths.append("snapshot_path")
     elif not all(isinstance(data.get(key), dict) for key in ("config", "incident")):
         raise ValueError("Invalid collection request")
+    if operation == "agent":
+        paths.extend(("baseline_path", "db_path"))
+        if "profile_path" in data:
+            paths.append("profile_path")
+        if not isinstance(data.get("deadline"), (int, float)) or not all(
+                isinstance(data.get(name), dict) for name in ("run", "agent", "baseline_files")):
+            raise ValueError("Invalid analysis request")
     for name in paths:
         raw = data[name]
         if not isinstance(raw, str) or not Path(raw).is_absolute():
@@ -145,6 +152,10 @@ def _run(job):
         return _diagnose(job)
     if operation == "verify":
         return {"relative_path": ".", **_snapshot_meta(job["snapshot_path"], job.get("manifest_sha256"))}
+    if operation == "agent":
+        from ..agent_runtime import execute_analysis
+
+        return execute_analysis(job)
     from ..collect import collect_snapshot
 
     if job["quota_bytes"] < len(str(os.getpid())):

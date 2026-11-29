@@ -3,6 +3,7 @@ import { ApiError } from './api';
 import { CreateIncident } from './pages/CreateIncident';
 import { IncidentDetail } from './pages/IncidentDetail';
 import { Incidents } from './pages/Incidents';
+import { Evaluations } from './pages/Evaluations';
 import { Sources } from './pages/Sources';
 import { formatNs } from './types';
 
@@ -31,13 +32,15 @@ export function App() {
       <div className="frame header-inner">
         <a href="/" className="brand"><span className="brand-mark" aria-hidden="true">↗</span>GLIDE RCA</a>
         <nav aria-label="主导航">
-          <a href="/" aria-current={path !== '/sources' ? 'page' : undefined}>事故</a>
+          <a href="/" aria-current={path !== '/sources' && path !== '/evaluations' ? 'page' : undefined}>事故</a>
           <a href="/sources" aria-current={path === '/sources' ? 'page' : undefined}>数据源</a>
+          <a href="/evaluations" aria-current={path === '/evaluations' ? 'page' : undefined}>评测</a>
         </nav>
       </div>
     </header>
     <main id="main" className="frame main" tabIndex={-1}>
-      {path === '/' ? <Incidents /> : path === '/new' ? <CreateIncident /> : path === '/sources' ? <Sources /> : detail ? <IncidentDetail id={detail} /> : <>
+      {path === '/' ? <Incidents /> : path === '/new' ? <CreateIncident /> : path === '/sources' ? <Sources />
+        : path === '/evaluations' ? <Evaluations /> : detail ? <IncidentDetail id={detail} /> : <>
         <h1>页面不存在</h1><a href="/">返回事故列表</a>
       </>}
     </main>

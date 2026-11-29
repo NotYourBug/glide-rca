@@ -10,6 +10,7 @@ from starlette.responses import FileResponse
 from ..incidents import Conflict, Missing
 from ..snapshot import _contained, _safe_path
 from ..storage.db import Database
+from .analysis_routes import router as analysis_router
 from .routes import router
 from .security import LocalOnly, error
 
@@ -54,6 +55,7 @@ def create_app(config, db=None):
         app.add_exception_handler(expected, temporarily_unavailable)
 
     app.include_router(router(config, db))
+    app.include_router(analysis_router(config, db))
 
     @app.get("/{path:path}", include_in_schema=False)
     def static(path: str):
@@ -61,7 +63,7 @@ def create_app(config, db=None):
         route = Path(path)
         if path.startswith("assets/") and route.suffix in (".js", ".css", ".woff2", ".png", ".svg"):
             target = _contained(base, path)
-        elif path in ("", "new", "sources") or (
+        elif path in ("", "new", "sources", "evaluations") or (
                 path.startswith("incidents/") and len(path.split("/")) == 2
                 and len(path.split("/")[1]) == 32 and set(path.split("/")[1]) <= set("0123456789abcdef")):
             target = _contained(base, "index.html")

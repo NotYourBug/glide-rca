@@ -40,6 +40,11 @@ export type Run = {
   elapsed_seconds: number | null;
   top_candidates: string[];
   snapshot_id: string | null;
+  diagnosis_mode?: 'baseline' | 'agent';
+  phase?: string | null;
+  model_status?: string | null;
+  model_usage?: ModelUsage | null;
+  mock?: boolean;
 };
 
 export type Incident = {
@@ -91,6 +96,77 @@ export type EvidenceDetails = {
   source: unknown;
   truncated: boolean;
 };
+
+export type ModelUsage = {
+  attempts: number;
+  charged_microusd: number;
+  unknown_microusd?: number;
+  input_tokens: number;
+  output_tokens: number;
+  overshoot: boolean;
+};
+type ModelBudget = { charged_microusd: number; limit_microusd: number };
+export type ModelStatus = {
+  enabled: boolean;
+  authorized: boolean;
+  status: string;
+  model: string | null;
+  profile_hash: string | null;
+  budget: Record<string, ModelBudget>;
+  last_probe: { status: string; error_code?: string | null; checked_at_ns: string; response_model?: string } | null;
+};
+type FactLinks = { fact_ids: string[] };
+export type AnalysisCandidate = FactLinks & {
+  entity: Entity; alias: string; rank: number; score: number; status: string; mechanism: string;
+  admission: string; counter_fact_ids: string[]; gaps: string[];
+};
+export type AnalysisFact = {
+  fact_id: string; alias: string; entity: Entity; kind: string; start_time_ns: string; end_time_ns: string;
+  parent_ids: string[]; values: Record<string, unknown>;
+};
+export type Analysis = {
+  schema_version: 'glide.agent-report.v1';
+  status: string; model_status: string; variant: 'full' | 'no_graph'; partial: boolean;
+  mock?: boolean; usage?: ModelUsage; archive_truncated?: boolean;
+  seeds: string[]; entities: Record<string, Entity>;
+  ranking: AnalysisCandidate[];
+  branches: { seed: string; visited: string[]; stop_reason: string }[];
+  observed_edges: { alias: string; caller: string; callee: string; fact_id: string }[];
+  impacts: (FactLinks & { source: string; target: string; observed_caller: string; observed_callee: string })[];
+  suggestions: (FactLinks & {
+    entity: Entity | null; category: string; action: string; precheck: string; verification: string; impact: string;
+  })[];
+  stages: { role: string; status: string; reason: string | null; context_truncated?: boolean }[];
+  conflict_fact_ids: string[]; gaps: string[];
+  quality: { modality: string; status: string; count: number }[];
+};
+export type EvaluationBatch = {
+  batch_id: string; suite: string; status: string; counts: Record<string, number>; mock: boolean;
+  response_models: string[]; charged_microusd: number; preflight: Record<string, unknown>;
+};
+export type EvaluationSlot = {
+  slot_id: string; case_id: string; variant: string; repetition_id: number | null; status: string;
+  protocol: string; event_id: string | null; reason: string | null; elapsed_seconds: number | null;
+  model_status: string | null; usage: ModelUsage;
+};
+export type EvaluationDetail = EvaluationBatch & Page<EvaluationSlot>;
+
+export const money = (value: number) => new Intl.NumberFormat('en-US', {
+  style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 6,
+}).format(value / 1_000_000);
+
+export const modelStatusLabel = (value: string) => ({
+  success: '分析已完成', no_candidates: '空种子，未调用模型', baseline_fallback: '已保留基线',
+  budget_blocked: '预算受限，已保留基线', cancelled: '已取消', interrupted: '已中断',
+  authorized: '已授权', model_disabled: '付费调用未启用', model_price_expired: '价格档案过期',
+  model_not_authorized: '未授权', model_profile_unavailable: '模型档案不可用',
+}[value] ?? value);
+
+export const phaseLabel = (value: string) => ({
+  queued: '排队', baseline_ready: '基线已登记', consolidation: '候选融合',
+  investigation: '实体调查', investigator: '实体调查', synthesis: '证据综合', remediation: '人工建议',
+  publishing: '校验归档', terminal: '已结束',
+}[value] ?? value);
 
 export const isActive = (run: Run) => ['queued', 'collecting', 'ranking'].includes(run.state);
 export const sourceLabel = (source: string) => ({ manual: '手工', replay: '快照重跑', poller: '规则告警', rule: '规则告警', webhook: 'Webhook 告警' }[source] ?? source);

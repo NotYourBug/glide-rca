@@ -4,7 +4,7 @@ import time
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.sqlite import insert
 
-from . import models as m
+from . import agent_models as a, models as m
 from .db import now_ms
 
 EXECUTING = ("collecting", "ranking")
@@ -40,6 +40,8 @@ def recover(conn):
         conn.execute(update(m.runs).where(m.runs.c.id == identity).values(
             state="interrupted", reason="lease_expired"))
         event(conn, identity, "interrupted", "lease_expired")
+        conn.execute(update(a.agent_runs).where(a.agent_runs.c.run_id == identity).values(
+            phase="terminal", model_status="interrupted"))
     return len(expired)
 
 
@@ -106,7 +108,7 @@ def start_stage(conn, claimed, job_name, seconds):
     if not fence(conn, claimed, now):
         return False
     conn.execute(update(m.runs).where(m.runs.c.id == claimed["id"]).values(
-        execution_job_name=job_name, deadline_ms=now + seconds * 1000))
+        execution_job_name=job_name, deadline_ms=now + int(seconds * 1000)))
     event(conn, claimed["id"], claimed["state"], "started")
     return True
 
@@ -147,5 +149,7 @@ def cancel(conn, identity):
     if row and row["state"] in ACTIVE:
         conn.execute(update(m.runs).where(m.runs.c.id == identity).values(state="cancelled", reason="user_cancelled"))
         event(conn, identity, "cancelled", "user_cancelled")
+        conn.execute(update(a.agent_runs).where(a.agent_runs.c.run_id == identity).values(
+            phase="terminal", model_status="cancelled"))
         row = one(conn, m.runs, identity)
     return row

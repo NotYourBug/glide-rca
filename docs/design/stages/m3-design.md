@@ -1,6 +1,6 @@
 # M3 本阶段设计方案：证据约束的智能体诊断与配对评测
 
-2026-11-29，版本 0.1。**设计评审稿，待用户确认。** 用户已确认 M2 交付通过，并指示启动完整的 M3 设计。本文覆盖智能体、使用预算、评测、界面和本地交付。设计依据为 [协作规则](../../../AGENTS.md)、[全局推进顺序](../development-sequence.md)、[M1 冻结方案](m1-design.md)、[M2 已验收方案](m2-design.md)、[M2 实测](../../delivery/m2-validation.md)及[全局草案](../../superpowers/specs/2026-11-09-gala-system-design.md)。提议的参数需经用户确认，运行结果由实施后的记录证明。
+2026-11-29，版本 0.1。**方案已确认，实施中，待交付审查。** 用户明确回复“M3方案已确认，go on”，冻结版本为 `a1d0d1f`。本文覆盖智能体、使用预算、评测、界面和本地交付。设计依据为 [协作规则](../../../AGENTS.md)、[全局推进顺序](../development-sequence.md)、[M1 冻结方案](m1-design.md)、[M2 已验收方案](m2-design.md)、[M2 实测](../../delivery/m2-validation.md)及[全局草案](../../superpowers/specs/2026-11-09-gala-system-design.md)。实施见 [M3 实施计划](../../superpowers/plans/2026-11-29-m3-implementation.md)，验证结果另行记录。
 
 ## 1. 阶段概述与目标
 

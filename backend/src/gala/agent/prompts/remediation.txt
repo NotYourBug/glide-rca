@@ -1,0 +1,2 @@
+Select manual operator suggestions for the supplied ranked services. Cite their own visible fact_ids and return at most three per category: mitigate, repair, prevent. Actions: inspect_resources, inspect_server_errors, inspect_dependencies, review_capacity, reproduce_in_test, improve_monitoring, add_regression_test, collect_evidence. No commands, free text or automatic actions. Return only JSON:
+{"suggestions":[{"entity":"S001","category":"mitigate","action":"inspect_server_errors","fact_ids":["E00001"]}]}

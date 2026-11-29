@@ -36,8 +36,10 @@ def _child_args(path):
     return ["-m", "gala.jobs.child", str(path)]
 
 
-def _start(path):
+def _start(path, *, agent=False):
     env = dict(os.environ, **dict.fromkeys(_THREAD_VARIABLES, "1"))
+    if not agent:
+        env.pop("DEEPSEEK_API_KEY", None)
     python = sys._base_executable
     if os.path.normcase(python) != os.path.normcase(sys.executable):
         # As in CPython's Windows multiprocessing, bypass the venv relay but retain its packages.
@@ -63,6 +65,7 @@ def _digest(value):
 
 
 def _result(job):
+    from ..artifacts import ANALYSIS_FILES
     from ..snapshot import _safe_path
 
     operation = job["operation"]
@@ -88,6 +91,19 @@ def _result(job):
                 or sum(item["bytes"] for item in files.values()) > job["quota_bytes"]):
             raise ValueError("Invalid report result metadata")
         expected_keys = common | {"files", "status", "execution_id", "top_candidates"}
+    elif operation == "agent":
+        files = data["files"]
+        tops = data["top_candidates"]
+        if (data["relative_path"] != "." or data["status"] not in {
+                "supported", "provisional", "insufficient_evidence"}
+                or data["model_status"] not in {"success", "no_candidates", "baseline_fallback", "budget_blocked"}
+                or not isinstance(tops, list) or len(tops) > 6 or type(data["partial"]) is not bool
+                or set(files) != set(ANALYSIS_FILES)
+                or any(set(item) != {"sha256", "bytes"} or type(item["bytes"]) is not int or item["bytes"] < 0
+                       or not _digest(item["sha256"]) for item in files.values())
+                or sum(item["bytes"] for item in files.values()) > job["quota_bytes"]):
+            raise ValueError("Invalid analysis result metadata")
+        expected_keys = common | {"files", "status", "model_status", "top_candidates", "partial"}
     else:
         expected_path = sid if operation == "collect" else "."
         if (data["relative_path"] != expected_path or type(data["all_sources_unavailable"]) is not bool
@@ -118,7 +134,7 @@ def _run(job_file, job, handle, deadline, alive):
             metrics["cleanup_seconds"] = time.monotonic() - stop_requested
 
     try:
-        process = _start(job_file)
+        process = _start(job_file, agent=job["operation"] == "agent" and not job["agent"]["data"]["mock"])
     except OSError as error:
         raise ExecutionError("execution_unavailable", metrics) from error
     bound = False

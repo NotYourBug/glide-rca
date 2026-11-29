@@ -20,7 +20,7 @@ from ..app_config import DISK_RESERVE, PROJECT
 from ..snapshot import _safe_path, _write, canonical_bytes
 from .models import environments
 
-REVISION = "0001_m2_runtime"
+REVISION = "0002_m3_agent"
 NOW_SQL = "SELECT CAST(ROUND((julianday('now') - 2440587.5) * 86400000) AS INTEGER)"
 
 
@@ -158,6 +158,10 @@ class Database:
             if len(raw) > 65536 or hashlib.sha256(raw).hexdigest() != config.profile_digest:
                 raise RuntimeError("config_unavailable")
             _publish_config(profile, raw, config.profile_digest)
+        if config.model is not None:
+            model = config.model
+            profile = _safe_path(config.state / "configs" / (model.digest + ".json"))
+            _publish_config(profile, model.encoded, model.digest)
         summary = {"services": config.m1["services"], "mapping_version": config.m1["mapping"]["version"]}
         with self.write() as conn:
             conn.execute(insert(environments).values(

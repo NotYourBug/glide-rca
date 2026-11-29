@@ -132,6 +132,17 @@ nav a[aria-current='page'] { color: #fff; border-bottom-color: #e5a779; font-wei
 .evidence-list button { display: block; text-align: left; width: 100%; margin-bottom: .35rem; }
 .evidence-list button[aria-pressed='true'] { background: #dfefe8; border-color: #568778; }
 .evidence-detail { border-top: 1px solid var(--border); padding-top: .7rem; margin-top: 1rem; }
+.check-label { display: flex; align-items: center; gap: .55rem; min-height: 42px; }
+.diagnosis-choice { border-top: 1px solid var(--border); margin-block: .8rem; padding-top: .5rem; }
+.analysis-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: .8rem; }
+.analysis-comparison > div { padding: .75rem; border: 1px solid var(--border); border-radius: 6px; overflow-wrap: anywhere; }
+.analysis-comparison ol, .agent-report ul { margin-block: .5rem; padding-inline-start: 1.35rem; }
+.analysis-comparison li, .agent-report li { margin-block: .45rem; }
+.agent-report :is(details, .operator-action) { border-top: 1px solid var(--border); padding-top: .55rem; overflow-wrap: anywhere; }
+.fact-preview { border: 1px solid var(--border); border-radius: 6px; background: #eff4f1; padding: .75rem; margin-block: .8rem; }
+.fact-buttons { gap: .35rem; margin-block: .45rem; }
+.fact-buttons button { font-size: .8rem; padding: .3rem .55rem; min-height: 36px; }
+.compact-form { margin-top: .7rem; max-width: 34rem; }
 
 @media (max-width: 760px) {
   .frame { width: calc(100% - 1.7rem); }
@@ -150,8 +161,9 @@ nav a[aria-current='page'] { color: #fff; border-bottom-color: #e5a779; font-wei
   .incident-facts, .run-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 430px) {
-  .header-inner { gap: 1rem; }
-  nav { gap: .85rem; }
+  .header-inner { gap: .8rem; }
+  nav { gap: .65rem; }
+  .analysis-comparison { grid-template-columns: minmax(0, 1fr); }
   .window-facts { grid-template-columns: minmax(0, 1fr); }
   .ranking-list li { grid-template-columns: 1.7rem minmax(0, 1fr) auto; }
   .ranking-list button { grid-column: 2 / -1; justify-self: start; }

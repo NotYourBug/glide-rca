@@ -1,0 +1,28 @@
+{
+  "schema_version": "glide.m3.rcaeval-alert-profile.v1",
+  "dataset_revision": "afeacb11bcc94dadfd1c8f483ee4377b2b8b614e",
+  "environment_id": "re2-ob",
+  "namespace": "default",
+  "services": {
+    "frontend": "frontend",
+    "checkout": "checkoutservice",
+    "payment": "paymentservice"
+  },
+  "tick_seconds": 30,
+  "lookback_seconds": 60,
+  "query_lag_seconds": 15,
+  "min_requests": 20,
+  "error_threshold": 0.05,
+  "latency_threshold_ms": 1000,
+  "consecutive_hit_ticks": 2,
+  "consecutive_recovery_ticks": 3,
+  "source_contract": {
+    "metric_clock": "unix_seconds",
+    "span_clock": "unix_microseconds",
+    "server_identity": "unverified",
+    "request_count_unit": "unverified",
+    "error_status_population": "unverified",
+    "counter_reset_semantics": "unverified",
+    "p95_ms": "unverified"
+  }
+}
