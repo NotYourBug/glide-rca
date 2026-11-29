@@ -59,7 +59,7 @@ uv run --frozen glide score-m3 --sealed artifacts/m3-eval/batches/re2-ob-sealed.
 
 ## Demo 固定实验
 
-使用 [M2 告警栈](m2-workbench.md#在线告警和实验回退)，只在固定本机 Demo 操作。按 M3 冻结方案预登记 14 个主窗口并保留所有自然告警。Payment 三次取实际自动事故；Checkout 不可达先取合格自动事故；Ad CPU 使用预定中性手工窗口。每次故障前至少暖机 10 分钟，操作时间上限 5 分钟，恢复后核验开关和告警状态。结束后恢复负载配置和 Collector，并核验容器均已停止。
+使用 [M2 告警栈](m2-workbench.md#在线告警和实验回退)，只在固定本机 Demo 操作。按 M3 冻结方案预登记 14 个主窗口并保留所有自然告警。Payment 三次取实际自动事故，Checkout 不可达先取合格自动事故，Ad CPU 使用预定中性手工窗口。固定 Demo 的 `paymentFailure` 是比例开关，内部失败实验使用声明的 `100%` 档。启动和恢复时对照实际开关值与可选档位。每次故障前至少暖机 10 分钟，操作时间上限 5 分钟，恢复后核验开关和告警状态。结束后恢复负载配置和 Collector，并核验容器均已停止。
 
 私有选择文件使用 `glide.m3.demo-selection.v1`，包含 `environment_id`、`started_at_ns`、`ended_at_ns` 和 `windows`。每个窗口包含 `fault_type`、`run_id`、`injection_ns`、`warmup_start_ns`、`restored_ns`。故障枚举为 `payment_internal`、`ad_cpu`、`checkout_unreachable`，各三条，`healthy` 五条。以十进制字符串保存纳秒，空槽按协议留空。主窗和事故的来源按数据库实际记录校验。
 
