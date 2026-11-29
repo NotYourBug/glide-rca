@@ -184,6 +184,13 @@ def test_unrun_demo_preserves_fourteen_windows(runtime, tmp_path):
     raw = m3_prepare.publish_json(tmp_path / "selection.json", selection)
     labels = tmp_path / "labels"
     prepared = m3_prepare.prepare_demo_m3(config, db, raw, config.eval_root / "blind" / "demo", labels)
+    live_manifest = m3_prepare.read_json(prepared["manifest"])
+    observation = {"status": "ok", "snapshot_id": str(uuid4()), "content_digest": "a" * 64}
+    live_manifest["cases"][0]["observation"] = observation
+    assert m3_batch.validate_manifest(live_manifest, m3_prepare.load_protocol()) == live_manifest
+    observation["snapshot_id"] = "bad/path"
+    with pytest.raises(ValueError, match="invalid_blind_snapshot_descriptor"):
+        m3_batch.validate_manifest(live_manifest, m3_prepare.load_protocol())
     plan = m3_batch.evaluate_m3(config, db, prepared["manifest"])
     assert prepared["demo_main_eligible"] == 0
     assert plan["preflight"]["model_slots"] == 84

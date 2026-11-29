@@ -24,6 +24,7 @@ from .m3_prepare import (HASH_PATTERN, ID_PATTERN, MANIFEST_SCHEMA, PROTOCOL_HAS
 from .score import METHODS
 
 SEALED_SCHEMA = "glide.m3.sealed-results.v1"
+DEMO_SNAPSHOT_ID = rf"(?:{ID_PATTERN}|[0-9a-f]{{8}}(?:-[0-9a-f]{{4}}){{3}}-[0-9a-f]{{12}})"
 SLOT_STATUSES = ("planned", "blocked_unattempted", "queued", "running", "source_unavailable", "legal_empty",
                  "executed_agent", "executed_fallback", "executed_baseline", "executed_failed")
 BASELINE_ESTIMATE_BYTES = 4 * 1024**2
@@ -41,7 +42,7 @@ def _match(pattern, value):
     return isinstance(value, str) and re.fullmatch(pattern, value) is not None
 
 
-def _snapshot_descriptor(row, fields):
+def _snapshot_descriptor(row, fields, *, snapshot_pattern=ID_PATTERN):
     if not isinstance(row, dict):
         raise ValueError("invalid_blind_snapshot_descriptor")
     valid = row.get("status") == "ok"
@@ -50,7 +51,8 @@ def _snapshot_descriptor(row, fields):
             ("ok", "source_unavailable", "snapshot_failed", "source_clock_ended")
             or ("reason" in row and (not isinstance(row["reason"], str) or row["reason"] not in SNAPSHOT_REASONS))):
         raise ValueError("invalid_blind_snapshot_descriptor")
-    if valid and (not _match(ID_PATTERN, row.get("snapshot_id")) or not _match(HASH_PATTERN, row.get("content_digest"))):
+    if valid and (not _match(snapshot_pattern, row.get("snapshot_id"))
+                  or not _match(HASH_PATTERN, row.get("content_digest"))):
         raise ValueError("invalid_blind_snapshot_descriptor")
 
 
@@ -107,7 +109,7 @@ def validate_manifest(manifest, protocol):
             if (set(case) != {"case_id", "window_kind", "observation"}
                     or case["window_kind"] not in ("main", "natural_alert")):
                 raise ValueError("invalid_blind_demo_case")
-            _snapshot_descriptor(case["observation"], set())
+            _snapshot_descriptor(case["observation"], set(), snapshot_pattern=DEMO_SNAPSHOT_ID)
     if suite == "demo" and sum(case["window_kind"] == "main" for case in cases) != minimum:
         raise ValueError("incomplete_blind_manifest")
     return manifest
