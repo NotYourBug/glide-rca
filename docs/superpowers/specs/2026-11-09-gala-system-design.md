@@ -4,7 +4,7 @@
 
 2026-11-16 流程补充：本文保留为前期全局设计基线。用户已认可全局路线，各阶段实施以根目录 [AGENTS.md](../../../AGENTS.md) 的设计确认/交付审查流程和对应阶段方案为准；首阶段为 [M0 环境与接口验证](../../design/stages/m0-design.md)。M0 当前不实现或调用付费模型，模型接口验证纳入后续模型阶段。
 
-2026-11-28状态补充：M0含日志修复、M1均已获用户交付审查通过。[M1阶段方案](../../design/stages/m1-design.md)及[固定版离线日志时间修订](../../design/stages/m1-amendment-log-time.md)保留为冻结契约；结果及已知限制见[M1交付记录](../../delivery/m1-validation.md)。离线kind缺失、BARO源码/论文差异、10秒桶/真实源时间、独立异常准入后Top6、固定六例分母均已落实；未来M2/M3复用这些契约，不把纯拓扑/RRF视为故障概率。用户已确认[M2 阶段方案](../../design/stages/m2-design.md)。M2 实现和验收已完成，待用户审查，见 [交付记录](../../delivery/m2-validation.md)。
+2026-11-28状态补充：M0含日志修复、M1均已获用户交付审查通过。[M1阶段方案](../../design/stages/m1-design.md)及[固定版离线日志时间修订](../../design/stages/m1-amendment-log-time.md)保留为冻结契约；结果及已知限制见[M1交付记录](../../delivery/m1-validation.md)。离线kind缺失、BARO源码/论文差异、10秒桶/真实源时间、独立异常准入后Top6、固定六例分母均已落实；未来M2/M3复用这些契约，不把纯拓扑/RRF视为故障概率。用户已确认[M2 阶段方案](../../design/stages/m2-design.md)。M2 于 2026-11-29 获用户交付审查通过，见 [交付记录](../../delivery/m2-validation.md)。
 
 ## 1. 已确认的需求与设计决定
 

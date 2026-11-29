@@ -2,7 +2,7 @@
 
 基于 GALA+ 思路的微服务智能排障项目。全局路线为 OpenTelemetry Demo 实验环境 + RCAEval 回放，后端使用 Python，模型服务商暂定 DeepSeek。
 
-**M0、M1 已获用户交付审查通过。M2 已实施和验证，等待用户交付审查。** 工作台可接收事故和真实告警，持久执行诊断并查看证据。实测见 [M2 交付记录](docs/delivery/m2-validation.md)。
+**M0、M1、M2 已获用户交付审查通过。** 工作台可接收事故和真实告警，持久执行诊断并查看证据。M2 审查通过日期为 2026-11-29，实测见 [M2 交付记录](docs/delivery/m2-validation.md)。
 
 - [设计目录](docs/design/README.md)
 - [已确认的 M2 设计](docs/design/stages/m2-design.md)

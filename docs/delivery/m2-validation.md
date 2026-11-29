@@ -1,6 +1,6 @@
 # M2 实现与验收记录
 
-实测日期为 2026-11-28，阶段状态为 **实现与验收已完成，待用户交付审查**。开发依据是用户确认的 [M2 方案](../design/stages/m2-design.md)。运行入口和恢复操作见 [工作台运行手册](../runbooks/m2-workbench.md)。
+实测日期为 2026-11-28。2026-11-29 用户明确回复“交给我来看的话确认是通过的”，**M2 交付审查通过**。交付源码为 `3e56c18`，开发依据是用户确认的 [M2 方案](../design/stages/m2-design.md)。运行入口和恢复操作见 [工作台运行手册](../runbooks/m2-workbench.md)。
 
 ## 交付内容
 
@@ -54,4 +54,4 @@ Locust 2.44.4 在既有 UI 接口中选择 `WebsiteUser.checkout`。5 用户即�
 
 独立审查发现的就绪状态、SQLite 忙锁、冻结配置原子写入、注册截止、源目录计量、磁盘余量与残锁处理已修订。真实软暂停用例与文件校验回归覆盖关键触发。后续非 Windows 部署需要等价的进程树回收机制。当前浏览器自动化覆盖 Chromium；Alertmanager 使用协议测试，新采集在固定 Demo 版本做过运行验收。
 
-私有验收材料位于被 Git 忽略的 `artifacts/m2/private/`。`payment-experiment.jsonl` 保存健康、触发、恢复取证，`lab-stopped.json` 保存容器与 Collector 回退记录，`offline-restore-verification.json` 保存副本重放与资源采样。M1 的冻结小样本和已知覆盖限制见 [M1 交付记录](m1-validation.md)。M2 交付供用户审查。
+私有验收材料位于被 Git 忽略的 `artifacts/m2/private/`。`payment-experiment.jsonl` 保存健康、触发、恢复取证，`lab-stopped.json` 保存容器与 Collector 回退记录，`offline-restore-verification.json` 保存副本重放与资源采样。M1 的冻结小样本和已知覆盖限制见 [M1 交付记录](m1-validation.md)。上述实测与定位限制随 M2 审查记录保留。
