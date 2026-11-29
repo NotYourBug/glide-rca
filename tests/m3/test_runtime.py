@@ -3,15 +3,40 @@ import time
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from gala import artifacts
 from gala.incidents import retry
 from gala.jobs import worker
 from gala.jobs.executor import ExecutionError
 from gala.storage import agent_models as a, models as m, repository as r
+from gala.storage.db import now_ms
 
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows Job integration")
+
+
+def test_preparation_renews_lease_before_starting_the_job(runtime, baseline_run, monkeypatch):
+    _, db = runtime
+    clock = [100.0]
+    monkeypatch.setattr(worker.time, "monotonic", lambda: clock[0])
+    run_id = baseline_run["run_id"]
+    with db.write() as conn:
+        claimed = r.claim(conn, uuid4().hex)
+        near_expiry = now_ms(conn) + 5000
+        conn.execute(update(m.runs).where(m.runs.c.id == run_id).values(lease_expires_ms=near_expiry))
+        conn.execute(update(m.worker_state).values(lease_expires_ms=near_expiry))
+    progress = worker._prepare_progress(db, claimed, 160)
+    clock[0] += 6
+    progress()
+    with db.write() as conn:
+        run = r.one(conn, m.runs, run_id)
+        slot = r.one(conn, m.worker_state, 1)
+        assert run["execution_job_name"] is None
+        assert run["lease_expires_ms"] == slot["lease_expires_ms"] > near_expiry
+        r.cancel(conn, run_id)
+    clock[0] += 6
+    with pytest.raises(ExecutionError, match="execution_revoked"):
+        progress()
 
 
 def test_named_agent_job_reuses_and_preserves_baseline(runtime, baseline_run, monkeypatch):

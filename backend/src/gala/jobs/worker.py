@@ -64,7 +64,7 @@ def _config(config, digest):
         raise ValueError("config_unavailable") from None
 
 
-def _lease(db, claimed):
+def _lease(db, claimed, *, preparing=False):
     heartbeat = time.monotonic() + 5
 
     def alive():
@@ -75,10 +75,25 @@ def _lease(db, claimed):
                 ok = r.renew(conn, claimed)
             heartbeat = now + 5
             return ok
+        if preparing:
+            return True
         with db.read() as conn:
             return r.fence(conn, claimed)
 
     return alive
+
+
+def _prepare_progress(db, claimed, deadline):
+    alive = _lease(db, claimed, preparing=True)
+
+    def check():
+        if time.monotonic() >= deadline:
+            raise ExecutionError("deadline_exceeded")
+        if not alive():
+            raise ExecutionError("execution_revoked")
+
+    check()
+    return check
 
 
 def _stage(config, db, claimed, folder, snap, *, total=None, limit=None, evaluation=False):
@@ -90,13 +105,13 @@ def _stage(config, db, claimed, folder, snap, *, total=None, limit=None, evaluat
         deadline = min(deadline, total - 5)
     if limit is not None:
         deadline = min(deadline, limit)
-    if deadline <= time.monotonic():
-        raise ExecutionError("deadline_exceeded")
+    progress = _prepare_progress(db, claimed, deadline)
     operation = "collect" if collect else "diagnose"
     name = job_name(config.store, run_id, token)
     root = _safe_path(config.state / "jobs" / run_id / str(token))
     root.mkdir(parents=True, exist_ok=True)
-    quota = min(artifacts.available_bytes(config, evaluation=evaluation), 5 * 1024**3)
+    quota = min(artifacts.available_bytes(config, evaluation=evaluation, deadline=deadline, progress=progress),
+                5 * 1024**3)
     if quota <= 0:
         raise ExecutionError("storage_limit")
     output = folder / ("snapshots" if collect else "report")
@@ -105,9 +120,11 @@ def _stage(config, db, claimed, folder, snap, *, total=None, limit=None, evaluat
     if collect:
         spec.update(config=_config(config, claimed["config_hash"]), incident=claimed["input_json"])
     else:
-        spec.update(snapshot_path=str(artifacts.snapshot_path(config, snap)), manifest_sha256=snap["manifest_sha256"])
+        spec.update(snapshot_path=str(artifacts.snapshot_path(config, snap, deadline=deadline, progress=progress)),
+                    manifest_sha256=snap["manifest_sha256"])
     job_file = root / (operation + ".json")
     _write(job_file, canonical_bytes(spec))
+    progress()
     demo = collect and agent_runtime.demo_collection(claimed["config_hash"])
     with db.write() as conn:
         if not r.start_stage(conn, claimed, name, max(0, deadline - time.monotonic())):
@@ -162,9 +179,9 @@ def _agent_stage(config, db, claimed, snap, folder, started, deadline, *, evalua
         report = r.one(conn, m.reports, run["report_id"])
         agent = r.one(conn, a.agent_runs, run["id"])
     bound = deadline - 5
-    if time.monotonic() >= bound:
-        raise ExecutionError("deadline_exceeded")
-    quota = min(artifacts.available_bytes(config, evaluation=evaluation), artifacts.ANALYSIS_LIMIT)
+    progress = _prepare_progress(db, claimed, bound)
+    quota = min(artifacts.available_bytes(config, evaluation=evaluation, deadline=bound, progress=progress),
+                artifacts.ANALYSIS_LIMIT)
     if quota <= 0:
         raise ExecutionError("storage_limit")
     root = _safe_path(config.state / "jobs" / claimed["id"] / str(claimed["token"]))
@@ -175,13 +192,15 @@ def _agent_stage(config, db, claimed, snap, folder, started, deadline, *, evalua
         "id", "state", "owner", "token", "parent_run_id")}, "agent": agent, "deadline": deadline,
         "job_name": name, "db_path": str(config.db_path), "output_path": str(staging),
         "quota_bytes": quota, "result_path": str(root / "agent-result.json"),
-        "snapshot_path": str(artifacts.snapshot_path(config, snap)), "manifest_sha256": snap["manifest_sha256"],
+        "snapshot_path": str(artifacts.snapshot_path(config, snap, deadline=bound, progress=progress)),
+        "manifest_sha256": snap["manifest_sha256"],
         "baseline_path": str(artifacts.artifact_path(config, report["relative_path"])),
         "baseline_files": report["files"]}
     if not agent["data"]["mock"]:
         spec["profile_path"] = str(config.state / "configs" / (agent["profile_hash"] + ".json"))
     file = root / "agent.json"
     _write(file, canonical_bytes(spec))
+    progress()
     with db.write() as conn:
         if not r.start_stage(conn, claimed, name, max(0, deadline - time.monotonic())):
             raise ExecutionError("execution_revoked")

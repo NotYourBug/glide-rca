@@ -3,9 +3,9 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
+import stat
 import time
 from uuid import uuid4
 
@@ -33,27 +33,29 @@ def artifact_relative(config, path, *, evaluation=False):
     return EVALUATION_PREFIX + relative if evaluation else relative
 
 
-def _inventory(root, *, deadline=None):
+def _inventory(root, *, deadline=None, progress=None):
     root = _safe_path(root)
 
     def fail(error):
         raise error
 
     for current, dirs, files in os.walk(root, onerror=fail, followlinks=False):
-        _check_time(deadline)
-        for name in dirs:
-            _check_time(deadline)
-            _safe_path(Path(current) / name)
-        for name in files:
-            _check_time(deadline)
-            path = _safe_path(Path(current) / name)
-            if not path.is_file():
-                raise ValueError("invalid_artifact_file")
-            yield path
+        _check_progress(deadline, progress)
+        parent = _safe_path(current)
+        for names, is_directory in ((dirs, True), (files, False)):
+            for name in names:
+                _check_progress(deadline, progress)
+                path = parent / name
+                info = path.lstat()
+                valid = stat.S_ISDIR(info.st_mode) if is_directory else stat.S_ISREG(info.st_mode)
+                if not valid or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    raise ValueError("invalid_artifact_file")
+                if not is_directory:
+                    yield path
 
 
-def manifest(path, *, expected_sha=None, deadline=None):
-    _check_time(deadline)
+def manifest(path, *, expected_sha=None, deadline=None, progress=None):
+    _check_progress(deadline, progress)
     path = _safe_path(path)
     descriptor = _safe_path(path / "manifest.json")
     with descriptor.open("rb") as stream:
@@ -66,7 +68,7 @@ def manifest(path, *, expected_sha=None, deadline=None):
         raise ValueError("artifact_corrupt")
     expected = {"manifest.json"}
     for entry in data["files"]:
-        _check_time(deadline)
+        _check_progress(deadline, progress)
         if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
             raise ValueError("artifact_corrupt")
         name = entry["path"]
@@ -77,14 +79,14 @@ def manifest(path, *, expected_sha=None, deadline=None):
         if not _contained(path, name).is_file():
             raise ValueError("artifact_corrupt")
         expected.add(name)
-    if {file.relative_to(path).as_posix() for file in _inventory(path, deadline=deadline)} != expected:
+    if {file.relative_to(path).as_posix() for file in _inventory(path, deadline=deadline, progress=progress)} != expected:
         raise ValueError("artifact_corrupt")
     return data, sha
 
 
-def snapshot_path(config, row):
+def snapshot_path(config, row, *, deadline=None, progress=None):
     path = artifact_path(config, row["relative_path"])
-    value, _ = manifest(path, expected_sha=row["manifest_sha256"])
+    value, _ = manifest(path, expected_sha=row["manifest_sha256"], deadline=deadline, progress=progress)
     if value.get("snapshot_id") != row["snapshot_id"] or value.get("content_digest") != row["content_digest"]:
         raise ValueError("artifact_corrupt")
     return path
@@ -101,16 +103,22 @@ def verified_bytes(path, descriptor):
     return data
 
 
-def available_bytes(config, *, evaluation=False):
+def available_bytes(config, *, evaluation=False, deadline=None, progress=None):
     root = store_root(config, evaluation=evaluation)
     quota = EVALUATION_QUOTA if evaluation else QUOTA_BYTES
-    used = sum(path.stat().st_size for path in _inventory(root))
+    used = sum(path.stat().st_size for path in _inventory(root, deadline=deadline, progress=progress))
     return max(0, min(quota - used, shutil.disk_usage(root).free - DISK_RESERVE))
 
 
 def _check_time(deadline):
     if deadline is not None and time.monotonic() >= deadline:
         raise TimeoutError("snapshot_registration_deadline")
+
+
+def _check_progress(deadline, progress):
+    _check_time(deadline)
+    if progress is not None:
+        progress()
 
 
 def _verify_import(config, source, sha, deadline):
